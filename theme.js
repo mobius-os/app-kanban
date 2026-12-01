@@ -13,9 +13,12 @@ export const CSS = `
   /* Label colours are user-picked categories, not theme chrome; they are defined
      on :root too so a label swatch rendered in any portal keeps its colour. */
   :root, .kb-root, .kb-popover-menu.is-sheet {
-    --kb-danger: var(--danger-text, var(--danger));
-    --kb-warning: var(--warning-text, var(--warning));
-    --kb-success: var(--green-text, var(--green));
+    /* Pre-role hosts need the text and fill mixes; they may not define warning at all. */
+    --kb-accent-fill: var(--accent-fill, color-mix(in srgb, var(--accent) 78%, #000));
+    --kb-danger: var(--danger-text, color-mix(in srgb, var(--danger) 55%, var(--text)));
+    --kb-warning-base: var(--warning, #d8922f);
+    --kb-warning: var(--warning-text, color-mix(in srgb, var(--kb-warning-base) 52%, var(--text)));
+    --kb-success: var(--green-text, color-mix(in srgb, var(--green) 55%, var(--text)));
     --kb-label-red: color-mix(in srgb, #ef4444 55%, var(--text));
     --kb-label-amber: color-mix(in srgb, #f59e0b 52%, var(--text));
     --kb-label-green: color-mix(in srgb, #10b981 55%, var(--text));
@@ -354,7 +357,7 @@ export const CSS = `
   .kb-card-count > svg { width: 13px; height: 13px; }
   .kb-card-count.is-complete { color: var(--kb-success); }
   /* Unread mentions of you: purple, like everything that means "you". */
-  .kb-card-mention { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; background: var(--accent-fill, var(--accent)); color: var(--accent-fg); font-size: 11.5px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums; }
+  .kb-card-mention { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; background: var(--kb-accent-fill); color: var(--accent-fg); font-size: 11.5px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums; }
   .kb-card-mention > svg { width: 12px; height: 12px; }
   /* A label is a tinted chip with a dot and, when the board names it, its name. */
   .kb-card-label { min-width: 0; flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 6px; overflow: hidden; border-radius: 6px; background: color-mix(in srgb, var(--kb-lc) 15%, transparent); color: var(--kb-lc); font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
@@ -377,7 +380,7 @@ export const CSS = `
   }
   .kb-due { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 7px; }
   .kb-due-overdue { color: var(--kb-danger); background: color-mix(in srgb, var(--danger) 13%, transparent); }
-  .kb-due-today { color: var(--kb-warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+  .kb-due-today { color: var(--kb-warning); background: color-mix(in srgb, var(--kb-warning-base) 14%, transparent); }
   /* Muted text on --surface-2 sits just under 4.5:1 in the light palette; a step toward --text clears it in both. */
   .kb-due-upcoming { color: color-mix(in srgb, var(--muted) 80%, var(--text)); background: var(--surface-2); }
   .kb-card.kb-lifted { opacity: 0.35; }
@@ -697,7 +700,7 @@ export const CSS = `
   .kb-pr-status-open { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
   .kb-pr-status-draft { background: var(--surface-2); color: var(--muted); }
   .kb-pr-status-unknown { border: 1px dashed var(--border); color: var(--muted); }
-  .kb-pr-status-merged { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green-text, var(--green)); }
+  .kb-pr-status-merged { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--kb-success); }
   .kb-pr-status-closed { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
   .kb-pr-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
   .kb-card-sheet {
@@ -1224,8 +1227,9 @@ export const CSS = `
 
 
   /* Filled buttons use the platform fill roles, which keep their labels at AA contrast. */
-  .kb-btn-primary, .kb-card-toolbar-done { background: var(--accent-fill, var(--accent)); color: var(--accent-fg); }
-  .kb-btn-danger { background: var(--danger-fill, var(--danger)); color: var(--accent-fg); }
+  .kb-btn-primary, .kb-card-toolbar-done { background: var(--kb-accent-fill); color: var(--accent-fg); }
+  /* Darken the legacy danger fill enough for white labels in dark mode too. */
+  .kb-btn-danger { background: var(--danger-fill, color-mix(in srgb, var(--danger) 75%, #000)); color: var(--accent-fg); }
 
   /* Card sheet. */
   .kb-notes-display.kb-notes-empty { min-height: 44px; display: flex; align-items: center; color: var(--muted); }
@@ -1655,7 +1659,7 @@ export const CSS = `
   }
 
   /* ---- Board: same-size cards, list menu, folded lists, list drag ---- */
-  .kb-due.kb-due-tone-soon { color: var(--kb-warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+  .kb-due.kb-due-tone-soon { color: var(--kb-warning); background: color-mix(in srgb, var(--kb-warning-base) 14%, transparent); }
   .kb-col-head { cursor: grab; user-select: none; }
   .kb-col-head .kb-col-name { cursor: text; }
   .kb-col-menu { margin-left: auto; margin-right: -6px; }

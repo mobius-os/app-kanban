@@ -36,3 +36,8 @@ For this coordinate-driven CDP check, first set a standard-density viewport:
 can route raw mouse coordinates differently. After changing the viewport, take
 a fresh app-scoped snapshot to confirm the rendered layout before running the
 coordinate check. Real-device keyboard behavior still requires a device check.
+
+`node tests/visual/theme-compat.check.mjs <chromium-binary>` checks rendered
+contrast and warning markers with the pre-role host palettes and checks that
+current host roles take precedence. It opens only a temporary, network-disabled
+HTML file, without an app server or any live data.
