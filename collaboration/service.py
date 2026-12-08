@@ -874,6 +874,7 @@ class Service:
                 return {'status':'ok','mentions':mentions.take(self.store,oid,mid,body.get('ack'),self.now())}
             if op == 'leave':
                 row['members'].pop(mid)
+                mentions.drop(self.store,oid,mid)
                 self.store.put('board',oid,row)
                 return {'status':'left'}
             if op not in ('state','write','patch','asset-read','asset-write','asset-delete','card-read','notes-write','comment-write'):
@@ -1122,20 +1123,26 @@ class Service:
         self.store.put('asset',key,{'id':aid,'board_id':row['id'],'mime':mime,'data':data,'bytes':len(decoded)})
         return {'status':'ok'}
 
-    async def state_operation(self, host, oid, op, body, *, agent=False):
+    async def state_operation(self, host, oid, op, body, *, agent=False, may_notify=True):
         """Run a board operation for this deployment's owner, then its mention work:
         a comment on a board hosted here wakes the people it mentions, and every
         sync collects mentions waiting for this owner and reports the unread ones
-        per card (`my_mentions`) for the board's @ badges."""
+        per card (`my_mentions`) for the board's @ badges.
+
+        `may_notify` is False for a delegated caller, whose token the platform
+        refuses for notifications: its sync still collects mentions, and their
+        pushes stay owed to the next sync, wake or scheduled retry."""
         result = await self.board_operation(host, oid, op, body, agent=agent)
         if op == 'comment-write' and host == self.host:
             await self.deliver_mentions(oid)
         if op == 'state':
             if host != self.host and result.get('mentions_pending'):
                 try:
-                    await self.pull_mentions(host, oid)
+                    await self.pull_mentions(host, oid, may_notify=may_notify)
                 except Failure:
                     pass  # The host keeps them; the next sync or wake retries.
+            elif may_notify:
+                await self.notify_owner(host, oid)
             result = {**result, 'my_mentions': mentions.unread_counts(self.store, host, oid)}
         return result
 
@@ -1144,11 +1151,21 @@ class Service:
         with self.store.transaction():
             groups = mentions.claim_due(self.store, self.now(), oid)
         targets = list(groups)
-        outcomes = await asyncio.gather(*(self.wake_member(host, board) for host, board in targets))
+        outcomes = await asyncio.gather(*(self.wake_member(host, board, [r['id'] for r in groups[host, board]])
+                                          for host, board in targets))
         return {'results': [{'host': host, 'id': board, 'delivery': outcome}
                             for (host, board), outcome in zip(targets, outcomes)]}
 
-    async def wake_member(self, host, oid):
+    async def wake_member(self, host, oid, mention_ids):
+        """Wake one deployment for the records just claimed for its address.
+
+        This deployment's own address is served locally and parks nothing.
+        From another deployment, `delivered` and `not-a-member` are final
+        answers: it acknowledged everything waiting for the member key it
+        holds, or holds none. Claimed records still waiting afterwards name
+        another key, so waking that address again cannot deliver them (see
+        mentions.park). `join-settling` and everything else is retried.
+        """
         if host == self.host:
             await self.receive_own_mentions(oid)
             return 'delivered'
@@ -1161,44 +1178,68 @@ class Service:
         if not isinstance(data, dict) or data.get('protocol') != PROTOCOL:
             return 'unreachable'
         if data.get('code') == 'not-joined':
-            with self.store.transaction():
-                mentions.drop(self.store, oid, host)
-            return 'not-a-member'
-        # An older Kanban answers route-missing: keep retrying until it updates.
-        return 'delivered' if response.status_code == 200 and data.get('status') == 'delivered' else 'unreachable'
+            outcome = 'not-a-member'
+        elif response.status_code == 200 and data.get('status') == 'delivered':
+            outcome = 'delivered'
+        else:
+            # An older Kanban answers route-missing, and a member whose join is
+            # still settling answers join-settling: keep retrying.
+            return 'unreachable'
+        with self.store.transaction():
+            mentions.park(self.store, oid, mention_ids)
+        return outcome
 
     async def receive_own_mentions(self, oid):
         """This deployment's owner was mentioned on a board hosted here: no network hop."""
         with self.store.transaction():
             items = mentions.take(self.store, oid, self.host, None, self.now())
-            fresh = mentions.inbox_accept(self.store, self.host, oid, items, self.now())
+            mentions.inbox_accept(self.store, self.host, oid, items, self.now())
             mentions.take(self.store, oid, self.host, [item['id'] for item in items], self.now())
-        await self.notify_owner(fresh)
+        await self.notify_owner(self.host, oid)
 
-    async def pull_mentions(self, host, oid):
+    async def pull_mentions(self, host, oid, *, may_notify=True):
         """Collect this owner's waiting mentions from a board's host over the membership,
-        keep and notify the new ones, then acknowledge everything received."""
+        keep the new ones, notify what is owed, then acknowledge everything received."""
         member = self.store.get('joined', host+'/'+oid)
+        if member and member['status'] == 'joining':
+            # The host may already list this member while the join reply is
+            # still being recovered (resume_join): the host must keep the
+            # mentions and wake again, not conclude that the member is gone.
+            fail(409, 'join-settling', 'This deployment is still joining that board.')
         if not member or member['status'] != 'joined':
             fail(404, 'not-joined', 'This deployment is not a member of that board.')
         credentials = {'member_id': member['member_id'], 'credential': member['credential']}
         items = (await self.remote(host, oid, {'op': 'mentions', **credentials, 'ack': []})).get('mentions') or []
         with self.store.transaction():
-            fresh = mentions.inbox_accept(self.store, host, oid, items, self.now())
-        await self.notify_owner(fresh)
+            mentions.inbox_accept(self.store, host, oid, items, self.now())
+        if may_notify:
+            await self.notify_owner(host, oid)
         if items:
             await self.remote(host, oid, {'op': 'mentions', **credentials,
                                           'ack': [item.get('id') for item in items if isinstance(item, dict)]})
-        return len(fresh)
 
-    async def notify_owner(self, entries):
-        if not self.notify:
-            return
-        for entry in entries:
+    async def notify_owner(self, host=None, oid=None):
+        """Send the pushes owed for received mentions, on one board or on all of them.
+
+        Stops at the first failure: a refusal or an outage usually holds for
+        the rest too, and what was not tried stays due. Returns how many the
+        platform accepted. A failed push never fails the sync; the unread
+        badge still shows the mention and the entry retries with backoff.
+        """
+        sent = 0
+        while self.notify and mentions.push_due(self.store, self.now(), host, oid):
+            with self.store.transaction():
+                entry = mentions.claim_push(self.store, self.now(), host, oid)
+            if not entry:
+                break
             try:
                 await self.notify(mentions.notification(entry, self.app_id))
             except Exception:
-                pass  # The unread badge still shows it; a missed push never fails the sync.
+                break
+            with self.store.transaction():
+                mentions.push_sent(self.store, entry)
+            sent += 1
+        return sent
 
     async def board_operation(self, host, oid, op, body, *, agent=False):
         """Run a board operation for this deployment's owner. `agent` comes from the
@@ -1276,7 +1317,7 @@ class Service:
                 elif p==['resume-joins'] and method=='POST':
                     result=await self.resume_join()
                 elif p==['mentions','retry'] and method=='POST':
-                    result=await self.deliver_mentions()
+                    result={**await self.deliver_mentions(),'notified':await self.notify_owner()}
                 elif len(p)==6 and p[2]=='cards' and p[4]=='mentions' and p[5]=='read' and method=='POST':
                     host,oid=check(p[0],HOST,'board host'),check(p[1],ID,'board id')
                     with self.store.transaction():
@@ -1310,8 +1351,7 @@ class Service:
                         for key in removed:
                             if key==self.host: fail(400,'owner-removal','The host cannot remove itself.')
                             row['members'].pop(key)
-                        for target in targets:
-                            mentions.drop(self.store,p[0],target)
+                            mentions.drop(self.store,p[0],key)
                         # Revocation includes still-unredeemed grants to the
                         # removed deployment(s), or the exact registry group.
                         # Otherwise an older invite could silently restore access.
@@ -1347,7 +1387,8 @@ class Service:
                     if method=='GET':
                         try: body={'since_version':int(query_value('since_version',-1)),'changes':query_value('changes')=='1'}
                         except (ValueError,TypeError): fail(400,'invalid-version','Invalid version.')
-                    result=await self.state_operation(p[0],p[1],'state' if method=='GET' else 'write',body,agent=agent)
+                    result=await self.state_operation(p[0],p[1],'state' if method=='GET' else 'write',body,agent=agent,
+                        may_notify=not actor.get('delegated'))
                 elif len(p)==3 and p[2]=='changes' and method=='POST':
                     result=await self.state_operation(p[0],p[1],'patch',body,agent=agent)
                 elif len(p)==4 and p[2]=='cards' and method=='GET':
