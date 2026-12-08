@@ -9,7 +9,26 @@ the wake route) is retried with backoff (RETRY_DELAYS) until MENTION_TTL, and
 is also handed its mentions the next time its own Kanban syncs the board.
 
 The member keeps an inbox of the mentions it received: unread ones drive the
-board's @ badges, and each new one notifies its owner once.
+board's @ badges, and each new one notifies its owner.
+
+The inbox entry owns that notification. It is saved as `push: 'pending'`
+before any send and becomes `sent` only when the platform accepted it, so a
+refused or failed send (a delegated caller's token, a rate limit, an outage)
+is retried with the same backoff by the next sync, wake or scheduled retry
+that may notify. This is at-least-once: when a send's outcome is unknown (a
+timeout, a crash before `sent` is saved) the owner can be notified again;
+the push carries one tag per card, so the platform replaces the earlier one.
+A pending push settles without sending once its mention is read (`read`) or
+after MENTION_TTL (`expired`). An entry without `push` predates this field
+and is settled: whether it was ever pushed is unknown, and it is never
+notified again. The inbox holds at most INBOX_LIMIT entries: when it
+overflows, the oldest entry is discarded together with any push it still owes.
+
+The outbox removes a record only for the exact member key it names: on that
+member's acknowledgement, removal or departure, or at expiry. A member's host
+is a locator it claimed, never an identity, so what a deployment answers to a
+wake can stop the wakes for records it did not take (`park`) but can never
+delete them; their member still collects them on its own sync.
 
 Functions here touch only the store; the Service owns transactions, network
 calls and notifications.
@@ -129,16 +148,29 @@ def claim_due(store, now, oid=None):
     return groups
 
 
-def drop(store, oid, member_host):
-    """Forget every waiting mention for a deployment that is no longer a member."""
+def drop(store, oid, member_key):
+    """Forget every waiting mention for one member key that left or was removed."""
     for record in _scan(store, OUTBOX, f'{oid}/'):
-        if record['member_host'] == member_host:
+        if record['member'] == member_key:
             store.delete(OUTBOX, f"{oid}/{record['id']}")
 
 
+def park(store, oid, mention_ids):
+    """Stop waking for records a wake cannot deliver, keeping them until expiry.
+
+    The woken deployment holds a different member key than these records name
+    (it rejoined, or another member claimed its address), or it holds none.
+    Their member still collects them on its own sync.
+    """
+    for mention_id in mention_ids:
+        record = store.get(OUTBOX, f'{oid}/{mention_id}')
+        if record:
+            record['next_at'] = record['expires_at']
+            store.put(OUTBOX, f'{oid}/{mention_id}', record)
+
+
 def inbox_accept(store, host, oid, items, now):
-    """Keep newly received mentions; returns only the ones never seen before."""
-    fresh = []
+    """Keep newly received mentions, each owing its owner one push."""
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not isinstance(item.get('card_id'), str):
             continue
@@ -146,11 +178,10 @@ def inbox_accept(store, host, oid, items, now):
         if store.get(INBOX, key):
             continue
         entry = {**public({k: item.get(k, '') for k in ('id', 'card_id', 'card_title', 'comment_id', 'author', 'snippet', 'at')}),
-                 'host': host, 'oid': oid, 'read': False, 'received_at': now}
+                 'host': host, 'oid': oid, 'read': False, 'received_at': now,
+                 'push': 'pending', 'push_attempts': 0, 'push_next_at': now}
         store.put(INBOX, key, entry)
-        fresh.append(entry)
     _prune(store, now)
-    return fresh
 
 
 def _prune(store, now):
@@ -175,7 +206,53 @@ def mark_read(store, host, oid, card_id):
     for entry in _scan(store, INBOX, f'{host}/{oid}/'):
         if entry['card_id'] == card_id and not entry['read']:
             entry['read'] = True
+            if entry.get('push') == 'pending':
+                entry['push'] = 'read'
             store.put(INBOX, f"{host}/{oid}/{entry['id']}", entry)
+
+
+def _owing(store, now, host, oid):
+    """Inbox entries, oldest first, whose pending push is due to be sent or settled."""
+    entries = _scan(store, INBOX, f'{host}/{oid}/') if oid else store.list(INBOX)
+    # Anything but `pending` is sent, settled, or a legacy entry: never notified again.
+    return sorted((e for e in entries if e.get('push') == 'pending' and (
+        e['read'] or e['push_next_at'] <= now or now - e['received_at'] >= MENTION_TTL)),
+        key=lambda e: e['received_at'])
+
+
+def push_due(store, now, host=None, oid=None):
+    """Whether claim_push has work, read without the write lock so that a
+    board poll with nothing owed stays a pure read."""
+    return bool(_owing(store, now, host, oid))
+
+
+def claim_push(store, now, host=None, oid=None):
+    """The next inbox entry whose push is due, rescheduled before it is sent.
+
+    One board's entries, or every board's. Claiming first (as claim_due does)
+    means a crash or a concurrent run cannot resend in a tight loop. Returns
+    None when nothing is due.
+    """
+    for entry in _owing(store, now, host, oid):
+        key = f"{entry['host']}/{entry['oid']}/{entry['id']}"
+        if entry['read'] or now - entry['received_at'] >= MENTION_TTL:
+            entry['push'] = 'read' if entry['read'] else 'expired'
+            store.put(INBOX, key, entry)
+            continue
+        entry['push_attempts'] += 1
+        entry['push_next_at'] = now + RETRY_DELAYS[min(entry['push_attempts'] - 1, len(RETRY_DELAYS) - 1)]
+        store.put(INBOX, key, entry)
+        return entry
+    return None
+
+
+def push_sent(store, entry):
+    """The platform accepted this entry's push."""
+    key = f"{entry['host']}/{entry['oid']}/{entry['id']}"
+    current = store.get(INBOX, key)
+    if current and current.get('push') == 'pending':
+        current['push'] = 'sent'
+        store.put(INBOX, key, current)
 
 
 def notification(entry, app_id):
