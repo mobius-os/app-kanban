@@ -179,3 +179,23 @@ test('replayed adds and deletes stay idempotent after the original column disapp
 })
 
 test.beforeEach(() => configureFixture('fixture', 1))
+
+test('discovery bounds simultaneous reads without losing order or unavailable boards', async () => {
+  const f = fixture()
+  const ids = Array.from({ length: 48 }, (_, index) => 'board-' + index)
+  f.storage.list = async () => ids.map(id => ({ name: id + '.json' }))
+  const read = f.storage.getWithVersion
+  let active = 0, peak = 0
+  f.storage.getWithVersion = async path => {
+    peak = Math.max(peak, ++active)
+    await new Promise(setImmediate)
+    active--
+    if (path === 'boards/board-7.json') throw new Error('unavailable')
+    return read(path)
+  }
+  const rows = await createBoardRepository(f).list()
+  assert.deepEqual(rows.map(row => row.id), ids)
+  assert.equal(rows[7].status, 'unavailable')
+  assert.equal(rows.filter(row => row.authority === 'private').length, ids.length - 1)
+  assert.ok(peak > 1 && peak <= 6, 'peak simultaneous reads: ' + peak)
+})
