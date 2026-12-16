@@ -127,7 +127,7 @@ export function saveLastBoardId(lastBoardId) {
 
 // Read-modify-write one app document under compare-and-swap. `update` returns
 // the next value, or undefined when nothing needs saving.
-export async function updateDocument(path, update, s = store()) {
+async function updateDocument(path, update, s = store()) {
   if (!s) return null
   for (let attempt = 0; attempt < 6; attempt++) {
     const { value, version } = await s.getWithVersion(path)
