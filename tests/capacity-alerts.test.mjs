@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { alertCapacity, capacityAlertMessage, formatBytes, CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
+import { alertCapacity, forgetCapacityAlerts, capacityAlertMessage, formatBytes, CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
 
 const capacity = ({ board = false, files = false } = {}) => ({
   bytes: board ? 1.9 * 1048576 : 100 * 1024, limit: 2 * 1048576, share: board ? 0.95 : 0.05, nearlyFull: board,
@@ -17,7 +17,7 @@ function harness({ sendable = true } = {}) {
   }
   const notify = async push => { if (sendable) pushes.push(push); return sendable }
   const look = (state, boardId = 'b1') => alertCapacity({ storage, notify, boardId, boardTitle: 'Roadmap', capacity: capacity(state) })
-  return { files, pushes, look }
+  return { files, pushes, look, storage }
 }
 
 test('a board passing 90% tells its owner once, not on every look', async () => {
@@ -57,4 +57,48 @@ test('sizes read in KB below a megabyte and MB above it', () => {
   assert.equal(formatBytes(2 * 1048576), '2 MB')
   assert.equal(formatBytes(1.85 * 1048576), '1.9 MB')
   assert.match(capacityAlertMessage('board', '', capacity({ board: true })).body, /^1\.9 MB of 2 MB used\./u)
+})
+
+test('overlapping looks warn once and keep each board’s record', async () => {
+  const h = harness()
+  await Promise.all([h.look({ board: true }), h.look({ board: true }), h.look({ files: true }, 'b2')])
+  assert.equal(h.pushes.length, 2)
+  assert.equal(h.files[CAPACITY_ALERTS_PATH].b1.board, true)
+  assert.equal(h.files[CAPACITY_ALERTS_PATH].b2.files, true)
+})
+
+test('forgetting an alert while delivery is pending does not leave a deleted board behind', async () => {
+  const h = harness()
+  await Promise.all([h.look({ board: true }), forgetCapacityAlerts(h.storage, 'b1')])
+  assert.equal(h.files[CAPACITY_ALERTS_PATH]?.b1, undefined)
+})
+
+test('an unreadable alert log does not authorize resending or replacing it', async () => {
+  const h = harness()
+  await h.look({ board: true })
+  const read = h.storage.get
+  h.storage.get = async () => { throw new Error('unavailable') }
+  await assert.rejects(h.look({ files: true }, 'b2'), /unavailable/)
+  assert.equal(h.pushes.length, 1)
+  h.storage.get = read
+  assert.deepEqual(await h.look({ board: true }), [])
+})
+
+test('a concurrent remote edit survives a write conflict without sending twice', async () => {
+  const h = harness()
+  let version = 'v1'
+  h.storage.getWithVersion = async path => ({ value: await h.storage.get(path), version })
+  h.storage.durableWrite = async (path, value, options) => {
+    assert.equal(options.ifMatch, version)
+    if (version === 'v1') {
+      version = 'v2'
+      h.files[path] = { other: { files: true } }
+      throw Object.assign(new Error('changed'), { code: 'conflict' })
+    }
+    await h.storage.set(path, value)
+  }
+  await h.look({ board: true })
+  assert.equal(h.pushes.length, 1)
+  assert.equal(h.files[CAPACITY_ALERTS_PATH].b1.board, true)
+  assert.deepEqual(h.files[CAPACITY_ALERTS_PATH].other, { files: true })
 })

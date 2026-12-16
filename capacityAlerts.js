@@ -4,6 +4,8 @@
 // board dropped back below that share and filled up a second time. Each
 // member's Kanban tells its own owner.
 
+import { updateDocument } from './storage.js'
+
 export const CAPACITY_ALERTS_PATH = 'capacity-alerts.json'
 
 const KINDS = ['board', 'files']
@@ -27,28 +29,57 @@ export function capacityAlertMessage(kind, boardTitle, capacity) {
     }
 }
 
-// `notify` resolves to whether the push was sent; one that failed stays due
-// and is tried again the next time the board is looked at.
-export async function alertCapacity({ storage, notify, boardId, boardTitle, capacity }) {
-  const saved = (await storage.get(CAPACITY_ALERTS_PATH).catch(() => null)) || {}
-  const previous = saved[boardId] || {}
-  const full = { board: Boolean(capacity.nearlyFull), files: Boolean(capacity.filesNearlyFull) }
-  const sent = []
-  for (const kind of KINDS) {
-    if (!full[kind] || previous[kind]) continue
-    const message = capacityAlertMessage(kind, boardTitle, capacity)
-    if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}` })) sent.push(kind)
-  }
-  const recorded = Object.fromEntries(KINDS.map(kind => [kind, full[kind] && (Boolean(previous[kind]) || sent.includes(kind))]))
-  if (KINDS.some(kind => recorded[kind] !== Boolean(previous[kind]))) {
-    await storage.set(CAPACITY_ALERTS_PATH, { ...saved, [boardId]: recorded }).catch(() => {})
-  }
-  return sent
+// A look and a deletion both edit the same document. Order them locally,
+// including delivery, so a second look sees the first one's result.
+let alertChain = Promise.resolve()
+function inOrder(task) {
+  const result = alertChain.then(task)
+  alertChain = result.catch(() => {})
+  return result
 }
 
-export async function forgetCapacityAlerts(storage, boardId) {
-  const saved = await storage.get(CAPACITY_ALERTS_PATH)
-  if (!saved || !Object.hasOwn(saved, boardId)) return
-  const { [boardId]: _, ...rest } = saved
-  await storage.set(CAPACITY_ALERTS_PATH, rest)
+function versioned(storage) {
+  return typeof storage.getWithVersion === 'function' && typeof storage.durableWrite === 'function'
+}
+
+async function editAlerts(storage, update) {
+  if (versioned(storage)) return updateDocument(CAPACITY_ALERTS_PATH, update, storage)
+  const next = update(await storage.get(CAPACITY_ALERTS_PATH))
+  if (next !== undefined) await storage.set(CAPACITY_ALERTS_PATH, next)
+}
+
+// `notify` resolves to whether the push was sent; one that failed stays due
+// and is tried again the next time the board is looked at.
+export function alertCapacity({ storage, notify, boardId, boardTitle, capacity }) {
+  return inOrder(async () => {
+    const saved = versioned(storage)
+      ? (await storage.getWithVersion(CAPACITY_ALERTS_PATH)).value
+      : await storage.get(CAPACITY_ALERTS_PATH)
+    const previous = saved?.[boardId] || {}
+    const full = { board: Boolean(capacity.nearlyFull), files: Boolean(capacity.filesNearlyFull) }
+    const sent = []
+    for (const kind of KINDS) {
+      if (!full[kind] || previous[kind]) continue
+      const message = capacityAlertMessage(kind, boardTitle, capacity)
+      if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}` })) sent.push(kind)
+    }
+    const recorded = Object.fromEntries(KINDS.map(kind => [kind, full[kind] && (Boolean(previous[kind]) || sent.includes(kind))]))
+    const changed = KINDS.filter(kind => recorded[kind] !== Boolean(previous[kind]))
+    // Retry only the document edit, never the push. Preserve concurrent
+    // updates to other boards and to flags this look didn't change.
+    if (changed.length) await editAlerts(storage, current => {
+      const flags = { board: false, files: false, ...current?.[boardId] }
+      for (const kind of changed) flags[kind] = recorded[kind]
+      return { ...current, [boardId]: flags }
+    })
+    return sent
+  })
+}
+
+export function forgetCapacityAlerts(storage, boardId) {
+  return inOrder(() => editAlerts(storage, saved => {
+    if (!saved || !Object.hasOwn(saved, boardId)) return
+    const { [boardId]: _, ...rest } = saved
+    return rest
+  }))
 }
