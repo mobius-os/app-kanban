@@ -15,8 +15,23 @@ import { forgetCapacityAlerts } from './capacityAlerts.js'
 export const boardDataPrefixes = boardId => [activityPrefix(boardId), commentsPrefix(boardId), attachmentPrefix(boardId), ...boardQueuePrefixes(boardId)]
 
 async function removePrefix(storage, prefix) {
-  const items = await storage.list(prefix)
-  await Promise.all((Array.isArray(items) ? items : []).map(item => storage.remove(`${prefix}${item.name}`)))
+  const listing = typeof storage.listWithStatus === 'function'
+    ? await storage.listWithStatus(prefix)
+    : { entries: await storage.list(prefix), complete: true }
+  if (!Array.isArray(listing?.entries)) throw new Error(`Could not list ${prefix}`)
+
+  // Prefixes already run concurrently. Keep one removal in flight per
+  // prefix, and finish the other files even when one removal fails.
+  let failure
+  for (const item of listing.entries) {
+    try {
+      await storage.remove(`${prefix}${item.name}`)
+    } catch (error) {
+      failure ??= error || new Error('File removal failed')
+    }
+  }
+  if (failure) throw failure
+  if (!listing.complete) throw new Error(`Incomplete listing for ${prefix}`)
 }
 
 // The board goes first; every cleanup is attempted, and any that failed is

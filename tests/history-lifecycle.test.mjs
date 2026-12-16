@@ -326,3 +326,48 @@ test('applying an assignment through a plain edit is idempotent on replay', () =
   applyBoardOp(doc, op)
   assert.equal(assignmentHistory(doc.cards.c1).length, 1)
 })
+
+function cleanupStorage(items, remove, complete = true) {
+  const list = async prefix => prefix === 'activity/b/' ? items.map(name => ({ name })) : []
+  return {
+    list, remove,
+    async listWithStatus(prefix) { return { entries: await list(prefix), complete } },
+    async get() { return null },
+    async getWithVersion() { return { value: null, version: null } },
+    async durableWrite() {},
+  }
+}
+
+test('board cleanup bounds outstanding removals on a long history', async () => {
+  let active = 0, peak = 0, removed = 0
+  const files = Array.from({ length: 60 }, (_, i) => i + '.json')
+  const storage = cleanupStorage(files, async path => {
+    if (!path.startsWith('activity/')) return
+    peak = Math.max(peak, ++active)
+    await new Promise(resolve => setImmediate(resolve))
+    removed++
+    active--
+  })
+  await deleteBoard('b', storage)
+  assert.equal(removed, files.length)
+  assert.ok(peak <= 8, 'expected a bounded number of outstanding removals')
+})
+
+test('cleanup waits for every removal before reporting an individual error', async () => {
+  const finished = []
+  const storage = cleanupStorage(['bad', 'slow', 'last'], async path => {
+    if (!path.startsWith('activity/')) return
+    if (path.endsWith('bad')) throw new Error('failed removal')
+    await new Promise(resolve => setImmediate(resolve))
+    finished.push(path)
+  })
+  await assert.rejects(deleteBoard('b', storage), /failed removal/)
+  assert.deepEqual(finished.sort(), ['activity/b/last', 'activity/b/slow'])
+})
+
+test('an incomplete listing is not proof of complete board cleanup', async () => {
+  const removed = []
+  const storage = cleanupStorage(['known.json'], async path => { removed.push(path) }, false)
+  await assert.rejects(deleteBoard('b', storage), /some of what was kept about it could not be/)
+  assert.ok(removed.includes('activity/b/known.json'))
+})
