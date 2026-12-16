@@ -3,13 +3,18 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 
-test('CLI writes private and shared boards through their authority using JSON and stable retries', async () => {
+test('CLI writes private and shared boards through their authority using JSON and stable retries', async t => {
   const makeBoard = () => ({ v: 1, title: 'Fixture', columns: [
     { id: 'todo', name: 'To do', cardIds: [] }, { id: 'done', name: 'Done', cardIds: [] },
   ], cards: {} })
   let local = makeBoard(), remote = makeBoard(), version = 1, shared = true
   let cacheWrites = 0, sharedWrites = 0, serviceUnavailable = false, hiddenUnavailable = false
   const activityWrites = {}
+  const pull = number => ({
+    title: 'Fixture card', html_url: `https://github.com/mobius-os/app-kanban/pull/${number}`,
+  })
+  const ordinarySearch = () => ({ total_count: 2, items: [pull(1), pull(2)] })
+  let search = ordinarySearch
   const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json')
     if (req.headers.authorization !== 'Bearer fixture') { res.writeHead(401); res.end('{}'); return }
@@ -35,9 +40,10 @@ test('CLI writes private and shared boards through their authority using JSON an
     if (req.url === '/api/apps/1/service/boards/resume-joins') return send({results:[]})
     if (req.url === '/api/apps/1/service/boards') return send({hosted:[],joined:[]})
     if (req.url === '/api/github/api/user') return send({ login: 'alice' })
-    if (req.url.startsWith('/api/github/api/search/issues?')) return send({ items: [1, 2].map(number => ({
-      title: 'Fixture card', html_url: `https://github.com/mobius-os/app-kanban/pull/${number}`,
-    })) })
+    if (req.url.startsWith('/api/github/api/search/issues?')) {
+      const query = new URL(req.url, 'http://localhost').searchParams
+      return send(search(Number(query.get('page') || 1)))
+    }
     if (req.url === '/api/apps/') return send([{ id: 1, slug: 'kanban' }])
     if (req.url.startsWith('/api/storage/apps-list/1/boards/')) return send({entries:[{name:'b.json',path:'boards/b.json'}],next_cursor:null})
     if (req.url === '/api/storage/apps/1/shared.json') {
@@ -108,6 +114,28 @@ test('CLI writes private and shared boards through their authority using JSON an
     assert.equal(sharedWrites, 3)
 
     local.cards.stable.assignee = 'Me'
+    const firstPage = Array.from({ length: 50 }, (_, i) => ({ ...pull(i + 1), title: 'Unrelated' }))
+    await t.test('sync finds a unique match beyond the first fifty results', async () => {
+      search = page => ({ total_count: 51, items: page === 1 ? firstPage : [pull(51)] })
+      const plan = await run('sync-open-prs', undefined, '--dry-run')
+      assert.deepEqual(plan.matched.map(row => row.pr), [pull(51).html_url])
+      assert.equal(plan.skipped.length, 50)
+    })
+    await t.test('a timed-out search does not produce a partial plan', async () => {
+      search = () => ({ ...ordinarySearch(), incomplete_results: true })
+      await assert.rejects(run('sync-open-prs', undefined, '--dry-run'), /incomplete/i)
+      assert.equal(cacheWrites, 1)
+    })
+    await t.test('a repeated page cannot silently stand in for missing pull requests', async () => {
+      search = () => ({ total_count: 100, items: firstPage })
+      await assert.rejects(run('sync-open-prs', undefined, '--dry-run'), /incomplete/i)
+    })
+    await t.test('sync refuses searches beyond the result limit before making changes', async () => {
+      search = () => ({ total_count: 1001, items: firstPage })
+      await assert.rejects(run('sync-open-prs'), /too many open pull requests/i)
+      assert.equal(cacheWrites, 1)
+    })
+    search = ordinarySearch
     const dryRun = await run('sync-open-prs', undefined, '--dry-run')
     assert.equal(dryRun.matched.length, 2)
     assert.equal(local.cards.stable.pullRequestUrls, undefined)

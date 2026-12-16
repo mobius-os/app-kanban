@@ -136,17 +136,40 @@ async function completeMatchingCard(data) {
   return { status: alreadySaved ? 'already-saved' : 'saved', boardId: match.board.id,
     cardId: match.card.id, card: saved.doc.cards[match.card.id] }
 }
+// Finish the search before changing any card. GitHub may return partial
+// results with HTTP 200, or the result set may move between pages.
+async function openPulls(ownerLogin) {
+  const pageSize = 50
+  const query = encodeURIComponent(`is:pr is:open author:${ownerLogin}`)
+  const incomplete = new Error('Incomplete GitHub search. No cards were changed; retry sync.')
+  const pulls = new Map()
+  let total
+  for (let page = 1; ; page++) {
+    const response = await request(`/api/github/api/search/issues?q=${query}&per_page=${pageSize}&page=${page}`)
+    if (!response.ok) throw new Error('Could not fetch open pull requests from GitHub.')
+    const result = await response.json()
+    if (page === 1) total = result?.total_count
+    // The search API only exposes the first 1,000 matches.
+    if (total > 1000) throw new Error('Too many open pull requests for a complete GitHub search. No cards were changed.')
+    if (!Number.isInteger(total) || total < 0 || result?.total_count !== total || result.incomplete_results
+      || !Array.isArray(result.items) || result.items.length !== Math.min(pageSize, total - pulls.size)) {
+      throw incomplete
+    }
+    for (const pull of result.items) {
+      if (!pull?.html_url || typeof pull.title !== 'string' || pulls.has(pull.html_url)) throw incomplete
+      const { html_url, title, body, repository_url } = pull
+      pulls.set(html_url, { html_url, title, body, repository_url })
+    }
+    if (pulls.size === total) return [...pulls.values()]
+  }
+}
 async function syncOpenPrs(dryRun) {
   const userResponse = await request('/api/github/api/user')
   if (userResponse.status === 401) throw new Error('GitHub is not connected; connect it in Möbius Settings first. No cards were changed.')
   if (!userResponse.ok) throw new Error(`GitHub identity unavailable (HTTP ${userResponse.status}); no cards were changed.`)
   const user = await userResponse.json()
   const ownerLogin = user.login
-  const searchResponse = await request(
-    `/api/github/api/search/issues?q=${encodeURIComponent(`is:pr is:open author:${ownerLogin}`)}&per_page=50`,
-  )
-  if (!searchResponse.ok) throw new Error('Could not fetch open pull requests from GitHub.')
-  const { items: pulls = [] } = await searchResponse.json()
+  const pulls = await openPulls(ownerLogin)
   if (!pulls.length) return { matched: [], skipped: [], dryRun }
   const boards = await repository.list()
   const unavailable = boards.filter(b => b.status === 'unavailable')
