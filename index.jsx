@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { CSS } from './theme.js'
 import { listBoards, listBoardsWithStatus, includeSharedBoards, createBoard, loadUi, migrateLegacy, saveLastBoardId, seedFirstBoard } from './storage.js'
 import { deleteBoard } from './boardDeletion.js'
+import { stopCapacityAlerts, watchCapacityAlertConflicts } from './capacityAlerts.js'
 import { configureSync, recoverMemberships, loadShareMap, listInvitations, acceptInvitation, joinWithInvite, declineInvitation, leaveBoard, deleteSharedObject, removeShareEntry } from './sync.js'
 import { sharingFromBoards } from './publication.js'
 import { createBoardLoadCoordinator } from './request-guard.js'
@@ -299,6 +300,7 @@ export default function App({ appId, token }) {
     window.addEventListener('message', onIntent)
     return () => window.removeEventListener('message', onIntent)
   }, [])
+  useEffect(() => watchCapacityAlertConflicts(window.mobius?.storage), [])
   useEffect(() => {
     if (!mentionTarget || !resolved) return
     const boardId = Object.keys(shareMap.byBoard).find(id => shareMap.byBoard[id]?.oid === mentionTarget.oid)
@@ -338,6 +340,7 @@ export default function App({ appId, token }) {
   }, [refresh, switchBoard])
 
   const onDelete = useCallback(async id => {
+    stopCapacityAlerts(id)
     try {
       const entry = sharingFromBoards(await listBoards(), await loadShareMap()).byBoard[id]
       if (entry?.hosted) {
