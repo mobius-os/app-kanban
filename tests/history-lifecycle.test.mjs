@@ -10,7 +10,7 @@ import { activityPath, cardTimeline, describeActivity, describeCardChange } from
 import { applyBoardOp } from '../operations.js'
 import { assignmentHistory, createAssignmentEvent } from '../assignment.js'
 import { assignmentLogPath, boardPath } from '../storage.js'
-import { deleteBoard } from '../boardDeletion.js'
+import { deleteBoard, resumeBoardCleanups } from '../boardDeletion.js'
 import { attachmentPath } from '../attachments.js'
 import { enqueuePendingBoardOp, readPendingBoardOps } from '../pendingOps.js'
 import { CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
@@ -325,4 +325,142 @@ test('applying an assignment through a plain edit is idempotent on replay', () =
   applyBoardOp(doc, op)
   applyBoardOp(doc, op)
   assert.equal(assignmentHistory(doc.cards.c1).length, 1)
+})
+
+// A stand-in for the Möbius storage runtime as board cleanup sees it: removals
+// queue while offline and drain on reconnect, an offline listing is the last
+// fresh snapshot (`source: 'cache'`), and a removal the server refuses is
+// dropped from the queue yet still settles as synced.
+function cleanupRuntime(server = {}) {
+  const queue = []
+  const snapshots = new Map()
+  const refused = new Set()
+  let online = true
+  let removeFile = async () => {}
+  const queued = path => queue.findLast(op => op.path === path)
+  const send = op => {
+    if (op.value !== null) server[op.path] = structuredClone(op.value)
+    else if (!refused.has(op.path)) delete server[op.path]
+  }
+  const write = op => {
+    if (online) { send(op); return { synced: true } }
+    queue.push(op)
+    return { queued: true }
+  }
+  const children = (names, prefix) => names.filter(path => path.startsWith(prefix))
+    .filter(path => queued(path)?.value !== null)
+    .map(path => ({ name: path.slice(prefix.length) }))
+  const storage = {
+    async get(path) {
+      const op = queued(path)
+      return structuredClone(op ? op.value : server[path] ?? null)
+    },
+    async set(path, value) { return write({ path, value }) },
+    async remove(path) {
+      await removeFile(path)
+      return write({ path, value: null })
+    },
+    async list(prefix) { return (await storage.listWithStatus(prefix)).entries },
+    async listWithStatus(prefix) {
+      if (online) {
+        snapshots.set(prefix, Object.keys(server).filter(path => path.startsWith(prefix)))
+        return { entries: children(Object.keys(server), prefix), complete: true, source: 'server' }
+      }
+      const known = snapshots.get(prefix)
+      return known ? { entries: children(known, prefix), complete: true, source: 'cache' }
+        : { entries: [], complete: false, source: 'derived' }
+    },
+    async getWithVersion(path) { return { value: await storage.get(path), version: null } },
+    async durableWrite(path, value) { write({ path, value }) },
+  }
+  return {
+    storage, server, refused,
+    onRemove(hook) { removeFile = hook },
+    offline() { online = false },
+    reconnect() { online = true; queue.splice(0).forEach(send) },
+  }
+}
+
+const cleanupMarker = 'board-cleanups/b.json'
+
+function boardWithHistory(names) {
+  const server = { [boardPath('b')]: {}, [boardPath('keep')]: {}, [activityPath('keep', 'c1')]: {} }
+  for (const name of names) server[`activity/b/${name}`] = {}
+  return cleanupRuntime(server)
+}
+const leftAbout = (server, boardId) => Object.keys(server).filter(path => path.includes(`/${boardId}/`) || path.includes(`/${boardId}.json`))
+
+test('board cleanup bounds outstanding removals on a long history', async () => {
+  const runtime = boardWithHistory(Array.from({ length: 60 }, (_, i) => i + '.json'))
+  let active = 0, peak = 0
+  runtime.onRemove(async path => {
+    if (!path.startsWith('activity/')) return
+    peak = Math.max(peak, ++active)
+    await new Promise(resolve => setImmediate(resolve))
+    active--
+  })
+  assert.deepEqual(await deleteBoard('b', runtime.storage), { complete: true })
+  assert.deepEqual(leftAbout(runtime.server, 'b'), [])
+  assert.ok(runtime.server[activityPath('keep', 'c1')])
+  assert.ok(peak <= 8, 'expected a bounded number of outstanding removals')
+})
+
+test('cleanup waits for every removal before reporting an individual error', async () => {
+  const runtime = boardWithHistory(['bad', 'slow', 'last'])
+  runtime.onRemove(async path => {
+    if (path.endsWith('bad')) throw new Error('failed removal')
+    await new Promise(resolve => setImmediate(resolve))
+  })
+  await assert.rejects(deleteBoard('b', runtime.storage), /failed removal/)
+  assert.deepEqual(leftAbout(runtime.server, 'b').sort(), ['activity/b/bad', cleanupMarker])
+})
+
+test('a board cleanup interrupted after the board is gone resumes when Kanban reopens', async () => {
+  const runtime = boardWithHistory(['1.json', '2.json', '3.json'])
+  // The frame closes while the second history removal is still in flight.
+  runtime.onRemove(path => path === 'activity/b/2.json' ? new Promise(() => {}) : undefined)
+  void deleteBoard('b', runtime.storage)
+  for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve))
+  assert.equal(runtime.server[boardPath('b')], undefined)
+  assert.deepEqual(leftAbout(runtime.server, 'b').sort(), ['activity/b/2.json', 'activity/b/3.json', cleanupMarker])
+
+  runtime.onRemove(async () => {})
+  await resumeBoardCleanups(runtime.storage)
+  assert.deepEqual(leftAbout(runtime.server, 'b'), [])
+  assert.ok(runtime.server[boardPath('keep')] && runtime.server[activityPath('keep', 'c1')])
+})
+
+test('an offline delete from a cached listing is finished against the fresh listing', async () => {
+  const runtime = boardWithHistory(['known.json'])
+  await runtime.storage.listWithStatus('activity/b/')
+  runtime.offline()
+  runtime.server['activity/b/added-elsewhere.json'] = {}
+  assert.deepEqual(await deleteBoard('b', runtime.storage), { complete: false })
+  runtime.reconnect()
+  assert.deepEqual(leftAbout(runtime.server, 'b').sort(), ['activity/b/added-elsewhere.json', cleanupMarker])
+
+  await resumeBoardCleanups(runtime.storage)
+  assert.deepEqual(leftAbout(runtime.server, 'b'), [])
+})
+
+test('an incomplete listing is not proof of complete board cleanup', async () => {
+  const runtime = boardWithHistory(['unseen.json'])
+  runtime.offline()
+  assert.deepEqual(await deleteBoard('b', runtime.storage), { complete: false })
+  runtime.reconnect()
+  assert.ok(runtime.server[cleanupMarker], 'the owed cleanup is kept until a fresh listing confirms it')
+})
+
+test('a removal the server refused is reported while the other files are still removed', async () => {
+  const runtime = boardWithHistory(['refused.json', 'other.json'])
+  runtime.refused.add('activity/b/refused.json')
+  await assert.rejects(deleteBoard('b', runtime.storage), /some of what was kept about it could not be: 1 file/)
+  assert.deepEqual(leftAbout(runtime.server, 'b').sort(), ['activity/b/refused.json', cleanupMarker])
+})
+
+test('a board that is still there keeps its data when an owed cleanup is resumed', async () => {
+  const runtime = boardWithHistory(['1.json'])
+  runtime.server[cleanupMarker] = { boardId: 'b' }
+  await resumeBoardCleanups(runtime.storage)
+  assert.ok(runtime.server[boardPath('b')] && runtime.server['activity/b/1.json'])
 })
