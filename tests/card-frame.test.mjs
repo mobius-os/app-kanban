@@ -158,11 +158,10 @@ test('a card being created has the saved card’s frame, so saving it moves noth
 
 test('Done shows only while a card is being created and takes the place of the created date', async () => {
   const board = await source('ui/Board.jsx')
-  const parts = await source('ui/CardParts.jsx')
+  const footer = await source('ui/card/CardFooter.jsx')
   assert.match(board, /onDone=\{isNewCard \? closeCard : null\}/)
   assert.match(board, /setNewCardId\(id => \(id === openCardId \? id : null\)\)/, 'opening the same card later is not “creating” it')
   assert.match(board, /created=\{isDraftCard \? '' : createdLabel\}/)
-  const footer = parts.slice(parts.indexOf('export function CardFooter'), parts.indexOf('// ---- comments ----'))
   assert.match(footer, /onDone\s*\? <button type="button" className="kb-btn kb-btn-primary kb-card-done" onClick=\{onDone\}>Done<\/button>\s*: created && /)
   assert.match(footer, /if \(!onDelete && !created && !onDone\) return null/, 'a read-only viewer of an undated card gets no empty row')
 })
@@ -171,19 +170,19 @@ test('Done shows only while a card is being created and takes the place of the c
 
 test('a file added from Comments or Activity is confirmed on that tab', async () => {
   const board = await source('ui/Board.jsx')
-  const parts = await source('ui/CardParts.jsx')
+  const parts = await source('ui/card/CardComments.jsx')
   assert.match(board, /setAttachNotice\(\{ cardId, names: added \}\)/)
   assert.match(board, /onView=\{\(\) => \{ setCardTab\('home'\); setAttachNotice\(null\) \}\}/)
   assert.match(board, /const attachedNotice = attachNotice && attachNotice\.cardId === openCard_\?\.id/, 'never shown on another card')
   assert.match(board, /setTimeout\(\(\) => setAttachNotice\(null\), 6000\)/)
-  assert.match(parts, /className="kb-attach-notice" role="status"/, 'announced politely, not as an alert')
+  assert.match(await source('ui/card/AttachmentsSection.jsx'), /className="kb-attach-notice" role="status"/, 'announced politely, not as an alert')
   const comments = parts.slice(parts.indexOf('export function CardComments'), parts.indexOf('function CommentRow'))
   assert.ok(comments.indexOf('{notice}') < comments.indexOf('className="kb-comment-composer"'), 'it sits above the comment box, where the paste happened')
 })
 
 test('the paste hint is written out, and a new card can take files', async () => {
   const board = await source('ui/Board.jsx')
-  const parts = await source('ui/CardParts.jsx')
+  const parts = await source('ui/card/AttachmentsSection.jsx')
   const section = parts.slice(parts.indexOf('export function AttachmentsSection'), parts.indexOf('export function AttachedNotice'))
   assert.match(section, /className="kb-attach-hint">Paste <span className="kb-attach-hint-drop">or drop <\/span>files here</)
   assert.doesNotMatch(section, /isDraft/, 'attachments are not locked until a title exists')

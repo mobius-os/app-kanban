@@ -8,6 +8,7 @@ import { configureSync, shareBoard } from '../sync.js'
 import { MAX_COMMENT_CHARS, MAX_COMMENTS_PER_CARD, MAX_MENTIONS, commentsPath, mentionedMemberIds, mentionNames, mentionParts, mentionQuery, mergeComments, newCommentId, normalizeComment, parseMentionIntent } from '../comments.js'
 import { describeActivity, formatActivityDay, formatActivityTime, groupByDay } from '../activity.js'
 import { CSS } from '../theme.js'
+import { readSource } from './ui-source.mjs'
 
 const comment = (id, at, text = 'Hello', extra = {}) => ({ id, at, text, ...extra })
 
@@ -202,8 +203,7 @@ test('a retried private comment keeps one comment and one activity line', async 
 })
 
 test('the composer keeps one id per composed comment until the save is confirmed', async () => {
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
-  const section = parts.slice(parts.indexOf('export function CardComments'), parts.indexOf('// ---- activity ----'))
+  const section = readSource('ui/card/CardComments.jsx')
   assert.match(section, /if \(submissionRef\.current\?\.text !== text\) submissionRef\.current = \{ id: newCommentId\(\), text \}/,
     'the same text retries with the same id; an edited draft is a new comment')
   assert.ok(section.indexOf('if (saved === false) return') < section.indexOf('submissionRef.current = null'),
@@ -260,7 +260,7 @@ test('a host without comments reads as unsupported, never as a failed save', asy
 
 test('a card has Home, Comments and Activity tabs from the moment it opens; Comments fill the tab, Enter posts, Shift+Enter breaks lines', async () => {
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const parts = readSource('ui/card/CardTabs.jsx')
   const theme = CSS
   assert.match(parts, /const CARD_TABS = \[\['home', 'Home'\], \['comments', 'Comments'\], \['activity', 'Activity'\]\]/)
   assert.match(parts, /role="tablist"[\s\S]{0,400}role="tab"[\s\S]{0,200}aria-selected=\{tab === id\}/, 'a real tab list')
@@ -270,7 +270,7 @@ test('a card has Home, Comments and Activity tabs from the moment it opens; Comm
     'every card opens on Home, except one a mention notification opens on Comments')
   assert.match(board, /hidden: cardTab !== id/, 'hidden panels stay mounted, so a draft comment survives a tab switch')
   assert.match(board, /active=\{cardTab === 'comments'\}/, 'the newest comment is scrolled into view when the tab opens')
-  const section = parts.slice(parts.indexOf('export function CardComments'), parts.indexOf('function CommentRow'))
+  const section = (c => c.slice(c.indexOf('export function CardComments'), c.indexOf('function CommentRow')))(readSource('ui/card/CardComments.jsx'))
   assert.doesNotMatch(section, /FoldingSection/, 'comments no longer fold')
   assert.match(section, /if \(active && scroller\) scroller\.scrollTop = scroller\.scrollHeight/)
   assert.match(section, /event\.key !== 'Enter' \|\| event\.shiftKey/, 'Enter posts; Shift+Enter makes a new line')
@@ -308,8 +308,8 @@ test('comments and activity are grouped by day, each entry showing only its time
 })
 
 test('typing @ lists board members above the composer; Enter then picks instead of posting', async () => {
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
-  const section = parts.slice(parts.indexOf('export function CardComments'), parts.indexOf('// ---- activity ----'))
+  const parts = readSource('ui/card/CardComments.jsx')
+  const section = parts.slice(parts.indexOf('export function CardComments'))
   assert.match(section, /mentionQuery\(target\.value, target\.selectionStart\)/, 'the picker follows the caret')
   assert.match(section, /kb-mention-menu/, 'members list in a popover above the field')
   assert.match(section, /<MemberAvatar member=\{member\} small/, 'the same avatars as the assignee picker')
@@ -330,7 +330,7 @@ test('typing @ lists board members above the composer; Enter then picks instead 
   assert.doesNotMatch(section.slice(section.indexOf('const candidates'), section.indexOf('const picker')), /member\.host/)
   assert.match(section, /CommentText text=\{comment\.text\}/, 'bubbles highlight mentions')
   // Like a chat: own comments on the right without an avatar, others on the left.
-  const row = parts.slice(parts.indexOf('function CommentRow'), parts.indexOf('// ---- activity ----'))
+  const row = parts.slice(parts.indexOf('function CommentRow'))
   assert.match(row, /\{!own && avatar\}/)
   assert.match(row, /<strong className=\{own \? 'kb-visually-hidden' : undefined\}>\{author\}<\/strong>/, 'the name stays for screen readers')
   const theme = CSS
@@ -342,14 +342,13 @@ test('typing @ lists board members above the composer; Enter then picks instead 
 
 test('one save control: Save appears for unsaved text, Enter commits by leaving the field', async () => {
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const editor = readSource('ui/card/InlineCardText.jsx')
+  const control = readSource('ui/card/SaveControl.jsx')
   assert.match(board, /<SaveControl state=\{cardSaveState\} tick=\{savedTick\} \/>/)
   assert.ok(board.indexOf('<SaveControl') < board.indexOf('kb-card-close'), 'the control sits left of the close button')
   assert.doesNotMatch(board, /SavedIndicator/, 'the separate saved flash is absorbed by the control')
-  const editor = parts.slice(parts.indexOf('export function InlineCardText'), parts.indexOf('// ---- small shared pieces ----'))
   assert.match(editor, /event\.key === 'Enter' && !event\.shiftKey/, 'Enter saves; Shift+Enter makes a new line')
   assert.match(editor, /event\.currentTarget\.blur\(\)/, 'Enter leaves the field and the blur commits')
-  const control = parts.slice(parts.indexOf('export function SaveControl'), parts.indexOf('export function ShowMore'))
   assert.match(control, /state === 'dirty'/)
   assert.match(control, /state === 'saving'/)
   assert.match(control, /Saved/)
@@ -382,7 +381,7 @@ test('a mention notification opens exactly one board card, and nothing else pars
 
 test('the board shows unread mentions of you as a purple pill and clears it when Comments opens', async () => {
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const parts = readSource('ui/card/CardComments.jsx')
   const theme = CSS
   const card = board.slice(board.indexOf('function Card('), board.indexOf('function memberRecords('))
   assert.ok(card.indexOf('kb-card-mention') < card.indexOf('kb-card-label'), 'the pill comes first in the details row')

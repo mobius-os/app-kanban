@@ -9,6 +9,7 @@ import {
   MAX_ACTIVITY_PER_CARD, MAX_NOTES_CHARS, activityPath, describeActivity, describeCardChange, mergeActivity,
 } from '../activity.js'
 import { CSS } from '../theme.js'
+import { readSource } from './ui-source.mjs'
 
 // Each test talks to a fresh stand-in host: forget the copies a previous one confirmed.
 beforeEach(() => configureSync('fixture', 1))
@@ -307,17 +308,16 @@ test('the card sheet keeps a description it could not send and never clears a co
 })
 
 test('the description editor keeps full link text, so a shortened link is never saved back', async () => {
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
-  const editor = parts.slice(parts.indexOf('export function InlineCardText'), parts.indexOf('// ---- small shared pieces ----'))
+  const editor = readSource('ui/card/InlineCardText.jsx')
+  const description = readSource('ui/card/DescriptionSection.jsx')
   assert.ok(editor.includes('innerText'), 'the editor saves the text it shows')
   assert.doesNotMatch(editor, /compactLinks|shortLinkText/)
-  const description = parts.slice(parts.indexOf('export function DescriptionSection'), parts.indexOf('// ---- checklist ----'))
   assert.doesNotMatch(description, /compactLinks/)
 })
 
 test('on touch screens a checklist bin shows only while that item is being edited', async () => {
   const theme = CSS
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const parts = readSource('ui/card/ChecklistSection.jsx')
   const rule = theme.indexOf('.kb-check-item:not(.is-editing) .kb-check-delete { display: none; }')
   assert.ok(rule > 0 && theme.lastIndexOf('@media (hover: none) {', rule) > rule - 120, 'the rule lives in the touch-screen block')
   assert.match(parts, /kb-check-item\$\{editingItem\?\.id === item\.id \? ' is-editing' : ''\}/)
@@ -334,10 +334,9 @@ test('an opened picture closes on a tap anywhere outside it, and Escape closes t
 })
 
 test('attachments show their first row of files and Show N more like the checklist, and a new file past the row expands the list', async () => {
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const section = readSource('ui/card/AttachmentsSection.jsx')
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const section = parts.slice(parts.indexOf('export function AttachmentsSection('), parts.indexOf('// ---- comments ----'))
-  assert.match(parts, /export const ATTACHMENT_PREVIEW_ITEMS = 3/, 'one row of the three-column grid')
+  assert.match(section, /export const ATTACHMENT_PREVIEW_ITEMS = 3/, 'one row of the three-column grid')
   assert.match(section, /<CardSection title="Attachments"[^>]*meta=\{<span className="kb-section-count">\{count\}<\/span>\}/)
   assert.doesNotMatch(section, /FoldingSection/, 'attachments never fold')
   assert.match(section, /attachments\.slice\(0, ATTACHMENT_PREVIEW_ITEMS\)/)
@@ -345,17 +344,17 @@ test('attachments show their first row of files and Show N more like the checkli
   assert.match(section, /if \(count > shownCount\.current && count > ATTACHMENT_PREVIEW_ITEMS\) setExpanded\(true\)/, 'a file added past the first row is shown, not hidden')
   assert.match(section, /if \(!count\) return <section[^]*kb-section-line[^]*Add attachment/, 'with no files the heading line offers the add action')
   assert.match(board, /<AttachmentsSection\s+key=\{openCard_\.id\}/, 'each card starts with the first row only')
-  assert.match(parts, /return <section className="kb-card-activity" aria-label="Activity">/, 'activity is a tab of its own')
+  assert.match(readSource('ui/card/CardActivity.jsx'), /return <section className="kb-card-activity" aria-label="Activity">/, 'activity is a tab of its own')
 })
 
 test('board cards show the full title, two lines of description, and only their first picture or file', async () => {
   const theme = CSS
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const parts = readSource('ui/card/AttachmentImage.jsx')
   const rule = selector => theme.slice(theme.indexOf(`  ${selector} {`), theme.indexOf('}', theme.indexOf(`  ${selector} {`)))
   assert.doesNotMatch(rule('.kb-card-title'), /line-clamp|min-height/, 'a title is never cut or padded to two lines')
   assert.match(rule('.kb-card-notes'), /-webkit-line-clamp: 2/)
   assert.match(rule('.kb-card-picture'), /height: 120px;[^]*object-position: top center/, 'screenshots keep their top')
-  const tileAttachment = parts.slice(parts.indexOf('export function CardTileAttachment('), parts.indexOf('export const ATTACHMENT_PREVIEW_ITEMS'))
+  const tileAttachment = parts.slice(parts.indexOf('export function CardTileAttachment('))
   assert.match(tileAttachment, /const attachment = attachments\.find\(isPreviewImage\) \|\| attachments\[0\]/, 'the first picture, else the first file')
   assert.match(tileAttachment, /if \(!attachment\) return null/, 'a card without files shows nothing extra')
   assert.equal(tileAttachment.match(/<AttachmentImage/g).length, 1, 'never more than one attachment on the board')
@@ -363,8 +362,7 @@ test('board cards show the full title, two lines of description, and only their 
 
 test('the pull request heading holds refresh and add, and every button in the section is one size', async () => {
   const theme = CSS
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
-  const section = parts.slice(parts.indexOf('export function PullRequestSection('), parts.indexOf('// ---- attachments ----'))
+  const section = readSource('ui/card/PullRequestSection.jsx')
   const heading = section.slice(section.indexOf('const headingActions'), section.indexOf('return <CardSection'))
   assert.match(heading, /aria-label="Refresh pull request statuses"/)
   assert.match(heading, /aria-label="Add pull request"[^>]*aria-expanded=\{adding\}/)
@@ -384,9 +382,9 @@ test('Kanban hides scrollbars like the Möbius shell and never styles a scrollba
 })
 
 test('closing a menu by tapping its backdrop never taps what lies beneath it', async () => {
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const parts = readSource('ui/menu/popover.jsx')
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const source = parts.slice(parts.indexOf('export function pressedOutside('), parts.indexOf('function usePopover('))
+  const source = parts.slice(parts.indexOf('export function pressedOutside('), parts.indexOf('export function usePopover('))
   const pressedOutside = Function(`${source.replace('export ', '')}; return pressedOutside`)()
   const root = { current: { contains: target => target.where === 'trigger' } }
   const menu = { current: { contains: target => target.where === 'menu' } }
@@ -404,18 +402,17 @@ test('closing a menu by tapping its backdrop never taps what lies beneath it', a
 
 test('a board picture shimmers while it loads and shrinks to its file line when it cannot be reached', async () => {
   const theme = CSS
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const parts = readSource('ui/card/AttachmentImage.jsx')
   assert.match(parts, /if \(failed\) return unavailable \|\| <span className=\{`\$\{className\} kb-image-missing`\}/)
-  const tile = parts.slice(parts.indexOf('export function CardTileAttachment('), parts.indexOf('export const ATTACHMENT_PREVIEW_ITEMS'))
+  const tile = parts.slice(parts.indexOf('export function CardTileAttachment('))
   assert.match(tile, /className="kb-card-picture" alt="" unavailable=\{fileLine\} \/>/)
   assert.match(theme, /\.kb-image-loading \{[^}]*animation: kb-image-shimmer/)
   assert.match(theme, /@media \(prefers-reduced-motion: reduce\) \{ \.kb-image-loading \{ animation: none; \} \}/)
 })
 
 test('empty detail chips use short words but keep a full accessible name', async () => {
-  const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  assert.match(parts, /'Add label'\}[^]*?<Plus aria-hidden="true" \/>Label<\/>/)
-  assert.match(parts, /'Add due date'\}[^]*?<Plus aria-hidden="true" \/>Due date<\/>/)
+  assert.match(readSource('ui/card/LabelChip.jsx'), /'Add label'\}[^]*?<Plus aria-hidden="true" \/>Label<\/>/)
+  assert.match(readSource('ui/card/DueChip.jsx'), /'Add due date'\}[^]*?<Plus aria-hidden="true" \/>Due date<\/>/)
   assert.match(board, /'Add assignee'\}[^]*?<Plus aria-hidden="true" \/>Assignee<\/>/)
 })

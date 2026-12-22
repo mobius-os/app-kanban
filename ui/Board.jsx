@@ -32,10 +32,25 @@ import {
 import { useModalFocus } from './modalFocus.js'
 import { mentionedMemberIds } from '../comments.js'
 import { appVisible, onAppVisibilityChange } from '../visibility.js'
-import {
-  AttachedNotice, AttachmentImage, AttachmentsSection, CardActivity, CardComments, CardFooter, CardTabs, CardTileAttachment, ChecklistSection, CopyCardButton, DescriptionSection, DueChip, dueTone,
-  InlineCardText, LabelChip, LinkifiedText, MemberAvatar, memberLabel, MenuButton, pressedOutside, PullRequestSection, SaveControl, StatusPill,
-} from './CardParts.jsx'
+import { AttachedNotice, AttachmentsSection } from './card/AttachmentsSection.jsx'
+import { AttachmentImage, CardTileAttachment } from './card/AttachmentImage.jsx'
+import { CardActivity } from './card/CardActivity.jsx'
+import { CardComments } from './card/CardComments.jsx'
+import { CardFooter } from './card/CardFooter.jsx'
+import { CardTabs } from './card/CardTabs.jsx'
+import { ChecklistSection } from './card/ChecklistSection.jsx'
+import { CopyCardButton } from './card/CopyCardButton.jsx'
+import { DescriptionSection } from './card/DescriptionSection.jsx'
+import { DueChip } from './card/DueChip.jsx'
+import { dueTone } from './card/dueDates.js'
+import { InlineCardText } from './card/InlineCardText.jsx'
+import { LabelChip } from './card/LabelChip.jsx'
+import { LinkifiedText } from './text/LinkifiedText.jsx'
+import { MemberAvatar, memberLabel } from './people/MemberAvatar.jsx'
+import { MenuButton, pressedOutside } from './menu/popover.jsx'
+import { PullRequestSection } from './card/PullRequestSection.jsx'
+import { SaveControl } from './card/SaveControl.jsx'
+import { StatusPill } from './card/StatusPill.jsx'
 import {
   cardAssigneeLabel,
   boardAccess,

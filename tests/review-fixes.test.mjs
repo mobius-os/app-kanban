@@ -16,6 +16,7 @@ import { casMutate } from '../storage.js'
 import { acceptSharedPoll, cacheSubscriptionIsAuthoritative, rememberSharedState } from '../sync.js'
 import { createBoardRepository, replayOutcomeForBoardError } from '../boardRepository.js'
 import { CSS } from '../theme.js'
+import { readSource } from './ui-source.mjs'
 
 function memoryStorage() {
   const values = new Map()
@@ -313,7 +314,7 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   const appSource = await readFile(new URL('../index.jsx', import.meta.url), 'utf8')
   const focusSource = await readFile(new URL('../ui/modalFocus.js', import.meta.url), 'utf8')
   const themeSource = CSS
-  const partsSource = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const inlineText = readSource('ui/card/InlineCardText.jsx')
   assert.match(boardSource, /if \(!boardAccess\(entry, onlineRef\.current\)\.canWrite\) return false/)
   const sheetSource = boardSource.slice(boardSource.indexOf('className="kb-card-toolbar"'))
   const inOrder = markers => markers.every((marker, index) => {
@@ -333,26 +334,26 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.equal(sheetSource.match(/<AssigneePicker/g).length, 1, 'one assignee control for every screen size')
   assert.equal(sheetSource.match(/<DueChip/g).length, 1, 'one due-date control for every screen size')
   assert.equal(sheetSource.match(/<StatusPill/g).length, 1, 'one status control for every screen size')
-  assert.match(partsSource, /className="kb-card-footer"/)
+  assert.match(readSource('ui/card/CardFooter.jsx'), /className="kb-card-footer"/)
   assert.match(boardSource, /className="kb-title-display kb-editable-field"/)
-  assert.match(partsSource, /<LinkifiedText text=\{text\} \/>/)
-  assert.match(partsSource, /contentEditable="plaintext-only"/)
-  assert.match(partsSource, /role="textbox"[\s\S]*tabIndex=\{0\}/)
-  assert.match(partsSource, /document\.activeElement === editorRef\.current[\s\S]*if \(!isFocused && !dirtyRef\.current\) renderText\(savedText\)/)
-  assert.match(partsSource, /label="Card description"[\s\S]*links/)
+  assert.match(readSource('ui/card/DescriptionSection.jsx'), /<LinkifiedText text=\{text\} \/>/)
+  assert.match(inlineText, /contentEditable="plaintext-only"/)
+  assert.match(inlineText, /role="textbox"[\s\S]*tabIndex=\{0\}/)
+  assert.match(inlineText, /document\.activeElement === editorRef\.current[\s\S]*if \(!isFocused && !dirtyRef\.current\) renderText\(savedText\)/)
+  assert.match(readSource('ui/card/DescriptionSection.jsx'), /label="Card description"[\s\S]*links/)
   assert.match(boardSource, /className="kb-card-open"[^\n]*aria-label=/)
-  assert.match(partsSource, /event\.key === 'Escape'[\s\S]*onCancel\?\.\(\)/)
+  assert.match(inlineText, /event\.key === 'Escape'[\s\S]*onCancel\?\.\(\)/)
   assert.match(themeSource, /\.kb-notes-display \{[^}]*flex: 0 0 auto;[^}]*max-height: none/)
-  assert.match(partsSource, /data-modal-inline-editor/)
+  assert.match(inlineText, /data-modal-inline-editor/)
   assert.match(boardSource, /setDraftCard\(\{ boardId, columnId: colId, card \}\)/)
   assert.match(boardSource, /isDraftCard \? createDraftCard\(openCard_\.id, \{ title \}\) : updateCard\(openCard_\.id, \{ title \}\)/)
   assert.doesNotMatch(boardSource, /onCancel=\{\(\) => \{ mutate\(\{ type: 'delete-card'/)
-  assert.match(partsSource, /className="kb-btn kb-delete-card"/)
+  assert.match(readSource('ui/card/CardFooter.jsx'), /className="kb-btn kb-delete-card"/)
   assert.match(boardSource, /className="kb-iconbtn kb-card-close" aria-label="Close card"/)
   assert.doesNotMatch(heading, />Done</, 'closing a card is not labelled like the Done list')
   assert.doesNotMatch(boardSource, /kb-card-more-heading/)
   assert.doesNotMatch(boardSource, /<h3>Position<\/h3>/, 'cards reorder by drag and drop, not a Position section')
-  assert.match(partsSource, /role="menuitemradio"\s*aria-checked=\{column\.id === columnId\}/)
+  assert.match(readSource('ui/card/StatusPill.jsx'), /role="menuitemradio"\s*aria-checked=\{column\.id === columnId\}/)
   assert.match(boardSource, /function AssigneePicker/)
   assert.match(boardSource, />Assign to me</)
   assert.match(boardSource, /placeholder=\{share \? 'Search people…' : 'Search or enter a name…'\}/)
@@ -364,7 +365,7 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.ok(['kb-card-title${', 'className="kb-card-notes"', '<CardTileAttachment', 'className="kb-card-meta"']
     .every((marker, index, markers) => tile.indexOf(marker) > (index ? tile.indexOf(markers[index - 1]) : -1)),
     'a board card reads title, description, attachment, then the details row')
-  assert.match(partsSource, /Add attachment/)
+  assert.match(readSource('ui/card/AttachmentsSection.jsx'), /Add attachment/)
   assert.match(boardSource, /onPaste=\{attachFromPaste\}/)
   assert.match(boardSource, /consumeAttachmentPaste/)
   assert.match(boardSource, /MAX_CARD_ATTACHMENTS/)
@@ -395,7 +396,7 @@ test('card-title links open directly and pull-request status stays informational
   assert.match(boardSource, /kb-card-title[^]{0,260}?<LinkifiedText text=\{shownTitle\}/)
   assert.match(boardSource, /if \(!e\.target\.closest\('a'\)\) onDragStart/)
   assert.match(boardSource, /pullRequestStatus\(response\.status/)
-  const partsSource = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
+  const partsSource = readSource('ui/card/PullRequestSection.jsx')
   assert.match(partsSource, /kb-pr-status/)
   assert.match(boardSource, /setPullStatusRefresh/)
   assert.match(partsSource, /function PullRequestSection/)
