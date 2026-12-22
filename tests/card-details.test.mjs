@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import {
   MAX_ACTIVITY_PER_CARD, MAX_NOTES_CHARS, activityPath, describeActivity, describeCardChange, mergeActivity,
 } from '../activity.js'
+import { CSS } from '../theme.js'
 
 // Each test talks to a fresh stand-in host: forget the copies a previous one confirmed.
 beforeEach(() => configureSync('fixture', 1))
@@ -315,7 +316,7 @@ test('the description editor keeps full link text, so a shortened link is never 
 })
 
 test('on touch screens a checklist bin shows only while that item is being edited', async () => {
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
   const rule = theme.indexOf('.kb-check-item:not(.is-editing) .kb-check-delete { display: none; }')
   assert.ok(rule > 0 && theme.lastIndexOf('@media (hover: none) {', rule) > rule - 120, 'the rule lives in the touch-screen block')
@@ -348,7 +349,7 @@ test('attachments show their first row of files and Show N more like the checkli
 })
 
 test('board cards show the full title, two lines of description, and only their first picture or file', async () => {
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
   const rule = selector => theme.slice(theme.indexOf(`  ${selector} {`), theme.indexOf('}', theme.indexOf(`  ${selector} {`)))
   assert.doesNotMatch(rule('.kb-card-title'), /line-clamp|min-height/, 'a title is never cut or padded to two lines')
@@ -361,7 +362,7 @@ test('board cards show the full title, two lines of description, and only their 
 })
 
 test('the pull request heading holds refresh and add, and every button in the section is one size', async () => {
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
   const section = parts.slice(parts.indexOf('export function PullRequestSection('), parts.indexOf('// ---- attachments ----'))
   const heading = section.slice(section.indexOf('const headingActions'), section.indexOf('return <CardSection'))
@@ -376,7 +377,7 @@ test('the pull request heading holds refresh and add, and every button in the se
 })
 
 test('Kanban hides scrollbars like the Möbius shell and never styles a scrollbar track', async () => {
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   assert.match(theme, /\* \{ scrollbar-width: none; \}\n\s*\*::-webkit-scrollbar \{ display: none; \}/)
   assert.equal(theme.match(/scrollbar-width/g).length, 1, 'one rule for the whole app')
   assert.doesNotMatch(theme, /scrollbar-color|scrollbar-thumb|scrollbar-track/, 'a styled bar turns into a permanent track on Android')
@@ -402,7 +403,7 @@ test('closing a menu by tapping its backdrop never taps what lies beneath it', a
 })
 
 test('a board picture shimmers while it loads and shrinks to its file line when it cannot be reached', async () => {
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
   assert.match(parts, /if \(failed\) return unavailable \|\| <span className=\{`\$\{className\} kb-image-missing`\}/)
   const tile = parts.slice(parts.indexOf('export function CardTileAttachment('), parts.indexOf('export const ATTACHMENT_PREVIEW_ITEMS'))

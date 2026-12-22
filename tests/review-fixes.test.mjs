@@ -15,6 +15,7 @@ import {
 import { casMutate } from '../storage.js'
 import { acceptSharedPoll, cacheSubscriptionIsAuthoritative, rememberSharedState } from '../sync.js'
 import { createBoardRepository, replayOutcomeForBoardError } from '../boardRepository.js'
+import { CSS } from '../theme.js'
 
 function memoryStorage() {
   const values = new Map()
@@ -311,7 +312,7 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   const boardSource = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   const appSource = await readFile(new URL('../index.jsx', import.meta.url), 'utf8')
   const focusSource = await readFile(new URL('../ui/modalFocus.js', import.meta.url), 'utf8')
-  const themeSource = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const themeSource = CSS
   const partsSource = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
   assert.match(boardSource, /if \(!boardAccess\(entry, onlineRef\.current\)\.canWrite\) return false/)
   const sheetSource = boardSource.slice(boardSource.indexOf('className="kb-card-toolbar"'))
@@ -388,7 +389,7 @@ test.beforeEach(() => configureFixture('fixture', 1))
 
 test('card-title links open directly and pull-request status stays informational', async () => {
   const boardSource = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const themeSource = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const themeSource = CSS
   const storageSource = await readFile(new URL('../storage.js', import.meta.url), 'utf8')
   // The title area may start with the "changed" dot; the title itself stays a linkified title.
   assert.match(boardSource, /kb-card-title[^]{0,260}?<LinkifiedText text=\{shownTitle\}/)
@@ -430,7 +431,7 @@ test('new cards expose details before a title and keep draft edits in the eventu
 })
 
 test('checklist text editors are not given checkbox dimensions', async () => {
-  const source = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const source = CSS
   assert.match(source, /\.kb-check-toggle input\[type="checkbox"\] \{ width: 20px/)
   assert.doesNotMatch(source, /\.kb-check-toggle input\s*\{/)
 })

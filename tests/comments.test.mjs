@@ -7,6 +7,7 @@ import { createBoardRepository } from '../boardRepository.js'
 import { configureSync, shareBoard } from '../sync.js'
 import { MAX_COMMENT_CHARS, MAX_COMMENTS_PER_CARD, MAX_MENTIONS, commentsPath, mentionedMemberIds, mentionNames, mentionParts, mentionQuery, mergeComments, newCommentId, normalizeComment, parseMentionIntent } from '../comments.js'
 import { describeActivity, formatActivityDay, formatActivityTime, groupByDay } from '../activity.js'
+import { CSS } from '../theme.js'
 
 const comment = (id, at, text = 'Hello', extra = {}) => ({ id, at, text, ...extra })
 
@@ -260,7 +261,7 @@ test('a host without comments reads as unsupported, never as a failed save', asy
 test('a card has Home, Comments and Activity tabs from the moment it opens; Comments fill the tab, Enter posts, Shift+Enter breaks lines', async () => {
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   assert.match(parts, /const CARD_TABS = \[\['home', 'Home'\], \['comments', 'Comments'\], \['activity', 'Activity'\]\]/)
   assert.match(parts, /role="tablist"[\s\S]{0,400}role="tab"[\s\S]{0,200}aria-selected=\{tab === id\}/, 'a real tab list')
   assert.match(board, /\n\s*<CardTabs tab=\{cardTab\}/)
@@ -332,7 +333,7 @@ test('typing @ lists board members above the composer; Enter then picks instead 
   const row = parts.slice(parts.indexOf('function CommentRow'), parts.indexOf('// ---- activity ----'))
   assert.match(row, /\{!own && avatar\}/)
   assert.match(row, /<strong className=\{own \? 'kb-visually-hidden' : undefined\}>\{author\}<\/strong>/, 'the name stays for screen readers')
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   assert.match(theme, /\.kb-comment\.is-own \{ justify-content: flex-end;/)
   assert.match(theme, /\.kb-comment\.is-own \.kb-comment-body \{ align-items: flex-end; \}/)
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
@@ -382,7 +383,7 @@ test('a mention notification opens exactly one board card, and nothing else pars
 test('the board shows unread mentions of you as a purple pill and clears it when Comments opens', async () => {
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   const parts = await readFile(new URL('../ui/CardParts.jsx', import.meta.url), 'utf8')
-  const theme = await readFile(new URL('../theme.js', import.meta.url), 'utf8')
+  const theme = CSS
   const card = board.slice(board.indexOf('function Card('), board.indexOf('function memberRecords('))
   assert.ok(card.indexOf('kb-card-mention') < card.indexOf('kb-card-label'), 'the pill comes first in the details row')
   assert.match(board, /state\.my_mentions/, 'counts arrive with the board\'s own sync, not a separate poll')
