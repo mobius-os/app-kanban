@@ -1,9 +1,9 @@
 // An attached picture, and the one attachment a board card shows.
-// `unavailable` replaces the grey "Unavailable" box when the picture can't be
-// loaded (for example while the board is reconnecting).
 import { useEffect, useState } from 'react'
 import { isPreviewImage, loadCardAttachment } from '../../attachments.js'
 
+// `unavailable` replaces the grey "Unavailable" box when the picture can't be
+// loaded (for example while the board is reconnecting).
 export function AttachmentImage({ boardId, share, attachment, className, alt = '', unavailable = null }) {
   const [src, setSrc] = useState('')
   const [failed, setFailed] = useState(false)

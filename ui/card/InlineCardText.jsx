@@ -1,10 +1,10 @@
 // The open card’s in-place text editor, used by the title and the description.
-// React owns the editor shell, not its text nodes. The browser owns selection,
-// typing, plain-text paste, composition and undo without replacing the clicked
-// surface. Incoming polls update idle editors, never the focused draft/caret.
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { linkifiedParts } from '../text/LinkifiedText.jsx'
 
+// React owns the editor shell, not its text nodes. The browser owns selection,
+// typing, plain-text paste, composition and undo without replacing the clicked
+// surface. Incoming polls update idle editors, never the focused draft/caret.
 export function InlineCardText({
   value,
   className,

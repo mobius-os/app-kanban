@@ -45,7 +45,7 @@ const boardDoc = () => ({
 
 test('a shared snapshot received during a canceled drag renders after the next version-only poll', async () => {
   // Exercise the Board effect itself, with only its IO and timers substituted.
-  const source = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const source = readSource('ui/sync/useSharedBoardPoll.js')
   const start = source.indexOf('  // Shared boards: poll')
   const end = '}, [share, boardId, loadAttempt, publishAvailability])'
   const effect = source.slice(start, source.indexOf(end, start) + end.length)
@@ -310,13 +310,13 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   applyBoardOp(doc, { type: 'move-card', cardId: 'b', toColumnId: 'todo', beforeCardId: 'vanished' })
   assert.deepEqual(doc.columns[0].cardIds, ['a', 'c', 'b'])
 
-  const boardSource = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const openSource = readSource('ui/card/OpenCard.jsx')
   const appSource = await readFile(new URL('../index.jsx', import.meta.url), 'utf8')
   const focusSource = await readFile(new URL('../ui/modalFocus.js', import.meta.url), 'utf8')
   const themeSource = CSS
   const inlineText = readSource('ui/card/InlineCardText.jsx')
-  assert.match(boardSource, /if \(!boardAccess\(entry, onlineRef\.current\)\.canWrite\) return false/)
-  const sheetSource = boardSource.slice(boardSource.indexOf('className="kb-card-toolbar"'))
+  assert.match(readSource('ui/sync/useBoardWrites.js'), /if \(!boardAccess\(entry, onlineRef\.current\)\.canWrite\) return false/)
+  const sheetSource = openSource.slice(openSource.indexOf('className="kb-card-toolbar"'))
   const inOrder = markers => markers.every((marker, index) => {
     const at = sheetSource.indexOf(marker)
     return at >= 0 && (index === 0 || sheetSource.indexOf(markers[index - 1]) < at)
@@ -345,11 +345,11 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.match(inlineText, /event\.key === 'Escape'[\s\S]*onCancel\?\.\(\)/)
   assert.match(themeSource, /\.kb-notes-display \{[^}]*flex: 0 0 auto;[^}]*max-height: none/)
   assert.match(inlineText, /data-modal-inline-editor/)
-  assert.match(boardSource, /setDraftCard\(\{ boardId, columnId: colId, card \}\)/)
-  assert.match(boardSource, /isDraftCard \? createDraftCard\(openCard_\.id, \{ title \}\) : updateCard\(openCard_\.id, \{ title \}\)/)
+  assert.match(readSource('ui/card/useCardSession.js'), /setDraftCard\(\{ boardId, columnId: colId, card \}\)/)
+  assert.match(openSource, /isDraftCard \? createDraftCard\(openCard_\.id, \{ title \}\) : updateCard\(openCard_\.id, \{ title \}\)/)
   assert.doesNotMatch(allUiSource(), /onCancel=\{\(\) => \{ mutate\(\{ type: 'delete-card'/)
   assert.match(readSource('ui/card/CardFooter.jsx'), /className="kb-btn kb-delete-card"/)
-  assert.match(boardSource, /className="kb-iconbtn kb-card-close" aria-label="Close card"/)
+  assert.match(openSource, /className="kb-iconbtn kb-card-close" aria-label="Close card"/)
   assert.doesNotMatch(heading, />Done</, 'closing a card is not labelled like the Done list')
   assert.doesNotMatch(allUiSource(), /kb-card-more-heading/)
   assert.doesNotMatch(allUiSource(), /<h3>Position<\/h3>/, 'cards reorder by drag and drop, not a Position section')
@@ -358,7 +358,7 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.match(readSource('ui/card/AssigneePicker.jsx'), />Assign to me</)
   assert.match(readSource('ui/card/AssigneePicker.jsx'), /placeholder=\{share \? 'Search people…' : 'Search or enter a name…'\}/)
   assert.doesNotMatch(allUiSource(), /<select/)
-  assert.match(boardSource, /<BoardPresence members=\{displayMembers\}/)
+  assert.match(readSource('ui/header/BoardHeader.jsx'), /<BoardPresence members=\{displayMembers\}/)
   assert.match(readSource('ui/share/ShareSheet.jsx'), /await onRefreshMembers\?\.\(\)/)
   // Board cards read like the open card: title, the start of the description, one attachment, then details.
   const tile = readSource('ui/lists/CardTile.jsx')
@@ -366,10 +366,10 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
     .every((marker, index, markers) => tile.indexOf(marker) > (index ? tile.indexOf(markers[index - 1]) : -1)),
     'a board card reads title, description, attachment, then the details row')
   assert.match(readSource('ui/card/AttachmentsSection.jsx'), /Add attachment/)
-  assert.match(boardSource, /onPaste=\{attachFromPaste\}/)
-  assert.match(boardSource, /consumeAttachmentPaste/)
-  assert.match(boardSource, /MAX_CARD_ATTACHMENTS/)
-  assert.match(boardSource, /loadCardAttachment/)
+  assert.match(openSource, /onPaste=\{attachFromPaste\}/)
+  assert.match(readSource('ui/card/useCardAttachments.js'), /consumeAttachmentPaste/)
+  assert.match(readSource('ui/card/useCardAttachments.js'), /MAX_CARD_ATTACHMENTS/)
+  assert.match(readSource('ui/card/useCardAttachments.js'), /loadCardAttachment/)
   assert.match(themeSource, /\.kb-col-status \{[^}]*margin-right: 4px;/s)
   assert.match(appSource, /const INVITATION_POLL_MS = 30_000/)
   assert.match(appSource, /if \(!homeShown \|\| !visible \|\| !online\) return undefined/, 'invitations poll only on a visible, online home view')
@@ -389,18 +389,18 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
 test.beforeEach(() => configureFixture('fixture', 1))
 
 test('card-title links open directly and pull-request status stays informational', async () => {
-  const boardSource = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const homeSource = readSource('ui/card/OpenCard.jsx')
   const themeSource = CSS
   const storageSource = await readFile(new URL('../storage.js', import.meta.url), 'utf8')
   // The title area may start with the "changed" dot; the title itself stays a linkified title.
   assert.match(readSource('ui/lists/CardTile.jsx'), /kb-card-title[^]{0,260}?<LinkifiedText text=\{shownTitle\}/)
   assert.match(readSource('ui/lists/CardTile.jsx'), /if \(!e\.target\.closest\('a'\)\) onDragStart/)
-  assert.match(boardSource, /pullRequestStatus\(response\.status/)
+  assert.match(readSource('ui/card/usePullStatuses.js'), /pullRequestStatus\(response\.status/)
   const partsSource = readSource('ui/card/PullRequestSection.jsx')
   assert.match(partsSource, /kb-pr-status/)
-  assert.match(boardSource, /setPullStatusRefresh/)
+  assert.match(homeSource, /setPullStatusRefresh/)
   assert.match(partsSource, /function PullRequestSection/)
-  assert.match(boardSource, /type: 'edit-pull-request'/)
+  assert.match(homeSource, /type: 'edit-pull-request'/)
   assert.match(partsSource, /Add pull request/)
   assert.match(storageSource, /pullRequestUrls/)
   assert.doesNotMatch(allUiSource(), /moveCard\(card\.id, done\.id, null\)/)
@@ -408,8 +408,9 @@ test('card-title links open directly and pull-request status stays informational
 })
 
 test('new cards expose details before a title and keep draft edits in the eventual add', async () => {
-  const source = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const sheet = source.slice(source.indexOf('className="kb-card-toolbar"'))
+  const source = readSource('ui/card/useCardActions.js')
+  const openSource = readSource('ui/card/OpenCard.jsx')
+  const sheet = openSource.slice(openSource.indexOf('className="kb-card-toolbar"'))
   assert.doesNotMatch(sheet, /\{!isDraftCard && <>/, 'nothing on the card is held back until it is saved')
   for (const field of ['<DueChip', '<DescriptionSection', '<ChecklistSection', '<PullRequestSection', '<AttachmentsSection']) {
     assert.ok(sheet.includes(field), field + ' is visible for drafts')
@@ -438,6 +439,6 @@ test('checklist text editors are not given checkbox dimensions', async () => {
 })
 
 test('existing card saves propagate acceptance to native editors', async () => {
-  const source = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const source = readSource('ui/card/useCardActions.js')
   assert.match(source, /const updateCard = \(cardId, patch\) => \{\s*return mutateCard\(/)
 })

@@ -1,11 +1,11 @@
 // Menus that open from a trigger: a popover on a desktop, a bottom sheet on a phone.
-// On a phone the menu becomes a bottom sheet in document.body: the card sheet
-// is transformed, so a fixed menu inside it would be positioned against it.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DotsHorizontal } from '@openai/apps-sdk-ui/components/Icon'
 import { useModalFocus } from '../modalFocus.js'
 
+// On a phone the menu becomes a bottom sheet in document.body: the card sheet
+// is transformed, so a fixed menu inside it would be positioned against it.
 const PHONE = '(max-width: 640px)'
 
 // A press outside an open menu closes it, except a press on its backdrop: the

@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import { applyBoardPieces, configureSync, pushSharedOp } from '../sync.js'
 import { createBoardRepository } from '../boardRepository.js'
 import { applyBoardOp } from '../operations.js'
-import { readFile } from 'node:fs/promises'
 import {
   MAX_ACTIVITY_PER_CARD, MAX_NOTES_CHARS, activityPath, describeActivity, describeCardChange, mergeActivity,
 } from '../activity.js'
@@ -299,7 +298,7 @@ test('completing a card whose description is at the shared limit moves it withou
 })
 
 test('the card sheet keeps a description it could not send and never clears a conflict on a board refresh', async () => {
-  const source = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const source = readSource('ui/card/useCardDescription.js')
   // An unreachable host queues the edit like any other change instead of dropping it.
   assert.match(source, /if \(isRetryableBoardError\(error\)\) return await keepForLater\(\)/)
   // Only opening another card (or choosing) ends a conflict; the details loader keeps it.
@@ -326,16 +325,16 @@ test('on touch screens a checklist bin shows only while that item is being edite
 })
 
 test('an opened picture closes on a tap anywhere outside it, and Escape closes the picture, not the card under it', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  assert.match(board, /const lightboxRef = useModalFocus\(Boolean\(previewAttachment\), \(\) => setPreviewAttachment\(null\)\)/)
-  const viewer = board.slice(board.indexOf('className="kb-lightbox"') - 80, board.indexOf('className="kb-lightbox-caption"'))
+  const session = readSource('ui/card/useCardSession.js')
+  const lightbox = readSource('ui/card/Lightbox.jsx')
+  assert.match(session, /const lightboxRef = useModalFocus\(Boolean\(previewAttachment\), \(\) => setPreviewAttachment\(null\)\)/)
+  const viewer = lightbox.slice(lightbox.indexOf('className="kb-lightbox"') - 80, lightbox.indexOf('className="kb-lightbox-caption"'))
   assert.match(viewer, /ref=\{lightboxRef\}/)
   assert.match(viewer, /onClick=\{event => \{ if \(!event\.target\.closest\('\.kb-lightbox-image'\)\) setPreviewAttachment\(null\) \}\}/)
 })
 
 test('attachments show their first row of files and Show N more like the checklist, and a new file past the row expands the list', async () => {
   const section = readSource('ui/card/AttachmentsSection.jsx')
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   assert.match(section, /export const ATTACHMENT_PREVIEW_ITEMS = 3/, 'one row of the three-column grid')
   assert.match(section, /<CardSection title="Attachments"[^>]*meta=\{<span className="kb-section-count">\{count\}<\/span>\}/)
   assert.doesNotMatch(section, /FoldingSection/, 'attachments never fold')
@@ -343,7 +342,7 @@ test('attachments show their first row of files and Show N more like the checkli
   assert.match(section, /<ShowMore expanded=\{expanded\}[^]*?more=\{`Show \$\{hidden\} more`\} less="Show fewer" \/>/, 'the same control and words as the checklist')
   assert.match(section, /if \(count > shownCount\.current && count > ATTACHMENT_PREVIEW_ITEMS\) setExpanded\(true\)/, 'a file added past the first row is shown, not hidden')
   assert.match(section, /if \(!count\) return <section[^]*kb-section-line[^]*Add attachment/, 'with no files the heading line offers the add action')
-  assert.match(board, /<AttachmentsSection\s+key=\{openCard_\.id\}/, 'each card starts with the first row only')
+  assert.match(readSource('ui/card/OpenCard.jsx'), /<AttachmentsSection\s+key=\{openCard_\.id\}/, 'each card starts with the first row only')
   assert.match(readSource('ui/card/CardActivity.jsx'), /return <section className="kb-card-activity" aria-label="Activity">/, 'activity is a tab of its own')
 })
 

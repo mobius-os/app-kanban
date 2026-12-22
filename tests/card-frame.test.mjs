@@ -121,12 +121,13 @@ test('a refused card edit removes the uploaded file and says so', async () => {
 })
 
 test('the open card passes its own id to draft creation, which refuses any other draft', async () => {
-  const board = await source('ui/Board.jsx')
-  const attach = board.slice(board.indexOf('const attachFiles = async'), board.indexOf('const attachFromInput'))
+  const attachments = await source('ui/card/useCardAttachments.js')
+  const actions = await source('ui/card/useCardActions.js')
+  const attach = attachments.slice(attachments.indexOf('const attachFiles = async'), attachments.indexOf('const attachFromInput'))
   assert.match(attach, /uploadFilesToCard\(\{\s*cardId,/)
   assert.match(attach, /createDraft: createDraftCard,/)
   assert.match(attach, /discard: attachment => deleteCardAttachment\(\{ share: shareRef\.current, attachment \}\)/, 'an upload that never joined a card is removed')
-  const create = board.slice(board.indexOf('const createDraftCard'), board.indexOf('const mutateCard'))
+  const create = actions.slice(actions.indexOf('const createDraftCard'), actions.indexOf('const mutateCard'))
   assert.match(create, /const createDraftCard = \(cardId, fields = \{\}\) =>/)
   assert.match(create, /draft\.card\.id !== cardId\) return false/, 'a draft that replaced the one being saved is never created by it')
   assert.match(create, /const draft = draftCardRef\.current/, 'the draft is read as it is when it is created')
@@ -134,9 +135,8 @@ test('the open card passes its own id to draft creation, which refuses any other
 })
 
 test('a blank title is kept only on a card with a file, and a picture card does not grab focus when opened', async () => {
-  const board = await source('ui/Board.jsx')
   assert.match(await source('ui/card/CardTitleEditor.jsx'), /if \(!title && !canBeUntitled\(card\)\) return card\.title \|\| ''/)
-  assert.match(board, /autoFocus=\{isNewCard && !openCard_\.title\}/,
+  assert.match(await source('ui/card/OpenCard.jsx'), /autoFocus=\{isNewCard && !openCard_\.title\}/,
     'only a card being created focuses its title; reopening a picture card must not raise the phone keyboard')
   const tile = await source('ui/lists/CardTile.jsx')
   assert.match(tile, /aria-label=\{`Open card details: \$\{cardDisplayName\(card\)\}`\}/)
@@ -147,7 +147,7 @@ test('a blank title is kept only on a card with a file, and a picture card does 
 // ---- one frame from the moment a card opens, and a way to finish ----
 
 test('a card being created has the saved card’s frame, so saving it moves nothing', async () => {
-  const board = await source('ui/Board.jsx')
+  const board = await source('ui/card/OpenCard.jsx')
   const sheet = board.slice(board.indexOf('className="kb-card-toolbar"'))
   assert.doesNotMatch(allUiSource(), /is-tabbed/, 'there is one card frame, not a tabbed one and a draft one')
   assert.match(board, /\(isDraftCard \? column\.id === draftCard\.columnId : column\.cardIds\.includes\(openCard_\.id\)\)/,
@@ -159,11 +159,11 @@ test('a card being created has the saved card’s frame, so saving it moves noth
 })
 
 test('Done shows only while a card is being created and takes the place of the created date', async () => {
-  const board = await source('ui/Board.jsx')
+  const home = await source('ui/card/OpenCard.jsx')
   const footer = await source('ui/card/CardFooter.jsx')
-  assert.match(board, /onDone=\{isNewCard \? closeCard : null\}/)
-  assert.match(board, /setNewCardId\(id => \(id === openCardId \? id : null\)\)/, 'opening the same card later is not “creating” it')
-  assert.match(board, /created=\{isDraftCard \? '' : createdLabel\}/)
+  assert.match(home, /onDone=\{isNewCard \? closeCard : null\}/)
+  assert.match(await source('ui/card/useCardSession.js'), /setNewCardId\(id => \(id === openCardId \? id : null\)\)/, 'opening the same card later is not “creating” it')
+  assert.match(home, /created=\{isDraftCard \? '' : createdLabel\}/)
   assert.match(footer, /onDone\s*\? <button type="button" className="kb-btn kb-btn-primary kb-card-done" onClick=\{onDone\}>Done<\/button>\s*: created && /)
   assert.match(footer, /if \(!onDelete && !created && !onDone\) return null/, 'a read-only viewer of an undated card gets no empty row')
 })
@@ -171,19 +171,18 @@ test('Done shows only while a card is being created and takes the place of the c
 // ---- pasting ----
 
 test('a file added from Comments or Activity is confirmed on that tab', async () => {
-  const board = await source('ui/Board.jsx')
+  const board = await source('ui/card/OpenCard.jsx')
   const parts = await source('ui/card/CardComments.jsx')
-  assert.match(board, /setAttachNotice\(\{ cardId, names: added \}\)/)
+  assert.match(await source('ui/card/useCardAttachments.js'), /setAttachNotice\(\{ cardId, names: added \}\)/)
   assert.match(board, /onView=\{\(\) => \{ setCardTab\('home'\); setAttachNotice\(null\) \}\}/)
   assert.match(board, /const attachedNotice = attachNotice && attachNotice\.cardId === openCard_\?\.id/, 'never shown on another card')
-  assert.match(board, /setTimeout\(\(\) => setAttachNotice\(null\), 6000\)/)
+  assert.match(await source('ui/card/useCardSession.js'), /setTimeout\(\(\) => setAttachNotice\(null\), 6000\)/)
   assert.match(await source('ui/card/AttachmentsSection.jsx'), /className="kb-attach-notice" role="status"/, 'announced politely, not as an alert')
   const comments = parts.slice(parts.indexOf('export function CardComments'), parts.indexOf('function CommentRow'))
   assert.ok(comments.indexOf('{notice}') < comments.indexOf('className="kb-comment-composer"'), 'it sits above the comment box, where the paste happened')
 })
 
 test('the paste hint is written out, and a new card can take files', async () => {
-  const board = await source('ui/Board.jsx')
   const parts = await source('ui/card/AttachmentsSection.jsx')
   const section = parts.slice(parts.indexOf('export function AttachmentsSection'), parts.indexOf('export function AttachedNotice'))
   assert.match(section, /className="kb-attach-hint">Paste <span className="kb-attach-hint-drop">or drop <\/span>files here</)

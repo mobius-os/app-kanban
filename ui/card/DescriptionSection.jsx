@@ -1,15 +1,15 @@
 // The open card’s description.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { CardSection, ShowMore } from './CardSection.jsx'
+import { InlineCardText } from './InlineCardText.jsx'
+import { LinkifiedText } from '../text/LinkifiedText.jsx'
+
 // The description preview height lives in ui/card/cardSections.styles.js (.kb-notes-display.is-clamped).
 // `text` is the full description when known. While a shared card's moved-out
 // description is still loading, the board's preview is shown read-only: an
 // edit started from the preview would save a truncated text.
 // `maxLength` (shared boards only) refuses a longer text before it is sent;
 // the editor keeps the text and says why, so nothing vanishes unsaved.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CardSection, ShowMore } from './CardSection.jsx'
-import { InlineCardText } from './InlineCardText.jsx'
-import { LinkifiedText } from '../text/LinkifiedText.jsx'
-
 export function DescriptionSection({ cardId, text, canWrite, editable, loading, maxLength, conflict, error, onEditStart, onCommit, onKeepMine, onUseTheirs, onDirtyChange }) {
   const [expanded, setExpanded] = useState(false)
   const [overflows, setOverflows] = useState(false)

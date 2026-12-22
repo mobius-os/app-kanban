@@ -1,9 +1,9 @@
 // The frame every section of the open card’s Home tab shares.
-// Appears only when loading takes long enough to notice, so a fast load
-// never flickers a spinner.
 import { useEffect, useState } from 'react'
 import { ChevronDown } from '@openai/apps-sdk-ui/components/Icon'
 
+// Appears only when loading takes long enough to notice, so a fast load
+// never flickers a spinner.
 export function DelayedSpinner({ label = 'Loading' }) {
   const [visible, setVisible] = useState(false)
   useEffect(() => {

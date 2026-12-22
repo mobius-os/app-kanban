@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { CSS } from '../theme.js'
-import { allUiSource } from './ui-source.mjs'
+import { allUiSource, readSource } from './ui-source.mjs'
 
-const board = readFileSync(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+const menu = readSource('ui/lists/ListMenu.jsx')
+const lane = readSource('ui/lists/ListLane.jsx')
+const home = readSource('ui/card/OpenCard.jsx')
 
 test('deleting a list always opens a confirmation, never deletes on the first click', () => {
   // The trash control opens the confirm for every list, including empty ones.
   assert.match(
-    board,
+    menu,
     /aria-label=\{`Delete list \$\{col\.name\}`\}[\s\S]*?onClick=\{\(\) => setConfirmDeleteCol\(col\.id\)\}/,
   )
   // Guard against the old shortcut that deleted an empty list immediately.
@@ -17,8 +18,8 @@ test('deleting a list always opens a confirmation, never deletes on the first cl
 })
 
 test('the list-delete confirmation focuses Cancel, not the destructive action', () => {
-  const start = board.indexOf('kb-col-confirm-actions')
-  const actions = board.slice(start, board.indexOf('</div>', start))
+  const start = lane.indexOf('kb-col-confirm-actions')
+  const actions = lane.slice(start, lane.indexOf('</div>', start))
   assert.ok(start !== -1, 'confirmation action row should exist')
   // Cancel precedes Delete in DOM order so the modal-focus trap lands on the safe action.
   assert.ok(
@@ -32,11 +33,11 @@ test('the list-delete confirmation uses its dedicated card styling', () => {
 })
 
 test('deleting a card always asks first, and Cancel comes before Delete', () => {
-  assert.match(board, /onDelete=\{canDeleteOpenCard \? \(\) => setConfirmDeleteCard\(true\) : null\}/)
+  assert.match(home, /onDelete=\{canDeleteOpenCard \? \(\) => setConfirmDeleteCard\(true\) : null\}/)
   assert.doesNotMatch(allUiSource(), /kb-delete-card" onClick=\{\(\) => deleteCard\(/)
-  const start = board.indexOf('kb-card-delete-confirm')
-  const end = board.indexOf('<CardFooter', start)
+  const start = home.indexOf('kb-card-delete-confirm')
+  const end = home.indexOf('<CardFooter', start)
   assert.ok(start !== -1 && end > start, 'the confirmation sits beside the delete control')
-  const block = board.slice(start, end)
+  const block = home.slice(start, end)
   assert.ok(block.indexOf('>Cancel<') !== -1 && block.indexOf('>Cancel<') < block.indexOf('>Delete<'))
 })

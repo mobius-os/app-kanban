@@ -1,7 +1,4 @@
 // The open card’s Comments tab.
-// Mention-aware comment text: a member's label (and any other @word) reads as
-// a highlighted mention; everything else keeps its links.
-// Mentions are purple; a mention of you (`selfLabel`) is also tinted, like the badge.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Chat } from '@openai/apps-sdk-ui/components/Icon'
 import { MAX_COMMENT_CHARS, mentionNames, mentionParts, mentionQuery, newCommentId } from '../../comments.js'
@@ -11,6 +8,9 @@ import { formatActivityClock, formatActivityTime, groupByDay } from '../../activ
 import { EmptyTab } from './EmptyTab.jsx'
 import { MemberAvatar } from '../people/MemberAvatar.jsx'
 
+// Mention-aware comment text: a member's label (and any other @word) reads as
+// a highlighted mention; everything else keeps its links.
+// Mentions are purple; a mention of you (`selfLabel`) is also tinted, like the badge.
 function CommentText({ text, labels, selfLabel }) {
   return mentionParts(text, labels).map((part, index) => part.mention
     ? <span key={index} className={`kb-mention${mentionNames(part.mention, selfLabel) ? ' is-you' : ''}`}>{part.mention}</span>

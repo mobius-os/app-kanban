@@ -259,17 +259,16 @@ test('a host without comments reads as unsupported, never as a failed save', asy
 // ---- the card sheet: Home | Comments | Activity tabs; one save control ----
 
 test('a card has Home, Comments and Activity tabs from the moment it opens; Comments fill the tab, Enter posts, Shift+Enter breaks lines', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   const parts = readSource('ui/card/CardTabs.jsx')
   const theme = CSS
   assert.match(parts, /const CARD_TABS = \[\['home', 'Home'\], \['comments', 'Comments'\], \['activity', 'Activity'\]\]/)
   assert.match(parts, /role="tablist"[\s\S]{0,400}role="tab"[\s\S]{0,200}aria-selected=\{tab === id\}/, 'a real tab list')
-  assert.match(board, /\n\s*<CardTabs tab=\{cardTab\}/)
+  assert.match(readSource('ui/card/OpenCard.jsx'), /\n\s*<CardTabs tab=\{cardTab\}/)
   assert.doesNotMatch(allUiSource(), /isDraftCard && <CardTabs/, 'a card being created already has its tabs, so saving it adds none')
-  assert.match(board, /setCardTab\(requestedTabRef\.current \|\| 'home'\)[\s\S]{0,200}\}, \[openCardId\]\)/,
+  assert.match(readSource('ui/card/useCardSession.js'), /setCardTab\(requestedTabRef\.current \|\| 'home'\)[\s\S]{0,200}\}, \[openCardId\]\)/,
     'every card opens on Home, except one a mention notification opens on Comments')
-  assert.match(board, /hidden: cardTab !== id/, 'hidden panels stay mounted, so a draft comment survives a tab switch')
-  assert.match(board, /active=\{cardTab === 'comments'\}/, 'the newest comment is scrolled into view when the tab opens')
+  assert.match(readSource('ui/card/OpenCard.jsx'), /hidden: cardTab !== id/, 'hidden panels stay mounted, so a draft comment survives a tab switch')
+  assert.match(readSource('ui/card/OpenCard.jsx'), /active=\{cardTab === 'comments'\}/, 'the newest comment is scrolled into view when the tab opens')
   const section = (c => c.slice(c.indexOf('export function CardComments'), c.indexOf('function CommentRow')))(readSource('ui/card/CardComments.jsx'))
   assert.doesNotMatch(section, /FoldingSection/, 'comments no longer fold')
   assert.match(section, /if \(active && scroller\) scroller\.scrollTop = scroller\.scrollHeight/)
@@ -290,7 +289,7 @@ test('a card has Home, Comments and Activity tabs from the moment it opens; Comm
   assert.match(theme, /\.kb-comment > \.kb-member-avatar-small \{ margin: 2px 0 0; \}/)
   assert.match(theme, /\.kb-mention-option > \.kb-member-avatar-small \{ margin-left: 0; \}/)
   // Another member's comment bumps the card's count, which re-reads the open card.
-  assert.match(board, /openCardNotesKey[\s\S]{0,400}commentsCount/)
+  assert.match(readSource('ui/card/useCardDescription.js'), /openCardNotesKey[\s\S]{0,400}commentsCount/)
 })
 
 test('comments and activity are grouped by day, each entry showing only its time', () => {
@@ -336,16 +335,15 @@ test('typing @ lists board members above the composer; Enter then picks instead 
   const theme = CSS
   assert.match(theme, /\.kb-comment\.is-own \{ justify-content: flex-end;/)
   assert.match(theme, /\.kb-comment\.is-own \.kb-comment-body \{ align-items: flex-end; \}/)
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  assert.match(board, /memberLabel\(member\)\.replace\(\/\^@\/u, ''\)/, 'a handle keeps a single @ when inserted')
+  assert.match(readSource('ui/people/useBoardPeople.js'), /memberLabel\(member\)\.replace\(\/\^@\/u, ''\)/, 'a handle keeps a single @ when inserted')
 })
 
 test('one save control: Save appears for unsaved text, Enter commits by leaving the field', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const open = readSource('ui/card/OpenCard.jsx')
   const editor = readSource('ui/card/InlineCardText.jsx')
   const control = readSource('ui/card/SaveControl.jsx')
-  assert.match(board, /<SaveControl state=\{cardSaveState\} tick=\{savedTick\} \/>/)
-  assert.ok(board.indexOf('<SaveControl') < board.indexOf('kb-card-close'), 'the control sits left of the close button')
+  assert.match(open, /<SaveControl state=\{cardSaveState\} tick=\{savedTick\} \/>/)
+  assert.ok(open.indexOf('<SaveControl') < open.indexOf('kb-card-close'), 'the control sits left of the close button')
   assert.doesNotMatch(allUiSource(), /SavedIndicator/, 'the separate saved flash is absorbed by the control')
   assert.match(editor, /event\.key === 'Enter' && !event\.shiftKey/, 'Enter saves; Shift+Enter makes a new line')
   assert.match(editor, /event\.currentTarget\.blur\(\)/, 'Enter leaves the field and the blur commits')
@@ -380,14 +378,13 @@ test('a mention notification opens exactly one board card, and nothing else pars
 })
 
 test('the board shows unread mentions of you as a purple pill and clears it when Comments opens', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   const parts = readSource('ui/card/CardComments.jsx')
   const theme = CSS
   const card = readSource('ui/lists/CardTile.jsx')
   assert.ok(card.indexOf('kb-card-mention') < card.indexOf('kb-card-label'), 'the pill comes first in the details row')
-  assert.match(board, /state\.my_mentions/, 'counts arrive with the board\'s own sync, not a separate poll')
-  assert.match(board, /cardTab !== 'comments'[\s\S]{0,260}markMentionsRead\(share, openCardId\)/)
-  assert.match(board, /mentionedMemberIds\(text, mentionables\)/)
+  assert.match(readSource('ui/sync/useSharedBoardPoll.js'), /state\.my_mentions/, 'counts arrive with the board\'s own sync, not a separate poll')
+  assert.match(readSource('ui/card/useCardSession.js'), /cardTab !== 'comments'[\s\S]{0,260}markMentionsRead\(share, openCardId\)/)
+  assert.match(readSource('ui/card/useCardComments.js'), /mentionedMemberIds\(text, mentionables\)/)
   assert.match(parts, /forYou = !own && mentionParts/, 'someone else\'s comment naming you is outlined')
   assert.match(theme, /\.kb-card-mention \{[^}]*background: var\(--kb-accent-fill\); color: var\(--accent-fg\)/)
   const app = await readFile(new URL('../index.jsx', import.meta.url), 'utf8')
@@ -409,14 +406,12 @@ test('a known name counts only as a whole word, so @samuel never notifies sam', 
 
 test('a person linked through several deployments is notified on every one', async () => {
   assert.deepEqual(mentionedMemberIds('@maya', [{ label: 'maya', memberIds: ['phone', 'laptop'] }]), ['phone', 'laptop'])
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  assert.match(board, /memberIds: member\.member_ids\?\.length \? member\.member_ids/, 'the grouped ids reach the picker')
+  assert.match(readSource('ui/people/useBoardPeople.js'), /memberIds: member\.member_ids\?\.length \? member\.member_ids/, 'the grouped ids reach the picker')
 })
 
 test('a mention notification opens its card once, even after leaving and returning to the board', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   const app = await readFile(new URL('../index.jsx', import.meta.url), 'utf8')
-  assert.match(board, /handledCardRequestRef\.current = cardRequest[\s\S]{0,160}onCardRequestHandled\?\.\(\)/)
+  assert.match(readSource('ui/card/useCardSession.js'), /handledCardRequestRef\.current = cardRequest[\s\S]{0,160}onCardRequestHandled\?\.\(\)/)
   assert.match(app, /const cardRequestHandled = useCallback\(\(\) => setCardRequest\(null\), \[\]\)/)
   assert.match(app, /onCardRequestHandled=\{cardRequestHandled\}/)
 })
