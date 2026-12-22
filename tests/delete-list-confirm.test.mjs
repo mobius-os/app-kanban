@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { CSS } from '../theme.js'
+import { allUiSource } from './ui-source.mjs'
 
 const board = readFileSync(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
 
@@ -12,7 +13,7 @@ test('deleting a list always opens a confirmation, never deletes on the first cl
     /aria-label=\{`Delete list \$\{col\.name\}`\}[\s\S]*?onClick=\{\(\) => setConfirmDeleteCol\(col\.id\)\}/,
   )
   // Guard against the old shortcut that deleted an empty list immediately.
-  assert.doesNotMatch(board, /allCards\.length \? setConfirmDeleteCol\(col\.id\) : deleteColumn\(col\.id\)/)
+  assert.doesNotMatch(allUiSource(), /allCards\.length \? setConfirmDeleteCol\(col\.id\) : deleteColumn\(col\.id\)/)
 })
 
 test('the list-delete confirmation focuses Cancel, not the destructive action', () => {
@@ -32,7 +33,7 @@ test('the list-delete confirmation uses its dedicated card styling', () => {
 
 test('deleting a card always asks first, and Cancel comes before Delete', () => {
   assert.match(board, /onDelete=\{canDeleteOpenCard \? \(\) => setConfirmDeleteCard\(true\) : null\}/)
-  assert.doesNotMatch(board, /kb-delete-card" onClick=\{\(\) => deleteCard\(/)
+  assert.doesNotMatch(allUiSource(), /kb-delete-card" onClick=\{\(\) => deleteCard\(/)
   const start = board.indexOf('kb-card-delete-confirm')
   const end = board.indexOf('<CardFooter', start)
   assert.ok(start !== -1 && end > start, 'the confirmation sits beside the delete control')

@@ -8,7 +8,7 @@ import { configureSync, shareBoard } from '../sync.js'
 import { MAX_COMMENT_CHARS, MAX_COMMENTS_PER_CARD, MAX_MENTIONS, commentsPath, mentionedMemberIds, mentionNames, mentionParts, mentionQuery, mergeComments, newCommentId, normalizeComment, parseMentionIntent } from '../comments.js'
 import { describeActivity, formatActivityDay, formatActivityTime, groupByDay } from '../activity.js'
 import { CSS } from '../theme.js'
-import { readSource } from './ui-source.mjs'
+import { allUiSource, readSource } from './ui-source.mjs'
 
 const comment = (id, at, text = 'Hello', extra = {}) => ({ id, at, text, ...extra })
 
@@ -265,7 +265,7 @@ test('a card has Home, Comments and Activity tabs from the moment it opens; Comm
   assert.match(parts, /const CARD_TABS = \[\['home', 'Home'\], \['comments', 'Comments'\], \['activity', 'Activity'\]\]/)
   assert.match(parts, /role="tablist"[\s\S]{0,400}role="tab"[\s\S]{0,200}aria-selected=\{tab === id\}/, 'a real tab list')
   assert.match(board, /\n\s*<CardTabs tab=\{cardTab\}/)
-  assert.doesNotMatch(board, /isDraftCard && <CardTabs/, 'a card being created already has its tabs, so saving it adds none')
+  assert.doesNotMatch(allUiSource(), /isDraftCard && <CardTabs/, 'a card being created already has its tabs, so saving it adds none')
   assert.match(board, /setCardTab\(requestedTabRef\.current \|\| 'home'\)[\s\S]{0,200}\}, \[openCardId\]\)/,
     'every card opens on Home, except one a mention notification opens on Comments')
   assert.match(board, /hidden: cardTab !== id/, 'hidden panels stay mounted, so a draft comment survives a tab switch')
@@ -346,7 +346,7 @@ test('one save control: Save appears for unsaved text, Enter commits by leaving 
   const control = readSource('ui/card/SaveControl.jsx')
   assert.match(board, /<SaveControl state=\{cardSaveState\} tick=\{savedTick\} \/>/)
   assert.ok(board.indexOf('<SaveControl') < board.indexOf('kb-card-close'), 'the control sits left of the close button')
-  assert.doesNotMatch(board, /SavedIndicator/, 'the separate saved flash is absorbed by the control')
+  assert.doesNotMatch(allUiSource(), /SavedIndicator/, 'the separate saved flash is absorbed by the control')
   assert.match(editor, /event\.key === 'Enter' && !event\.shiftKey/, 'Enter saves; Shift+Enter makes a new line')
   assert.match(editor, /event\.currentTarget\.blur\(\)/, 'Enter leaves the field and the blur commits')
   assert.match(control, /state === 'dirty'/)
@@ -383,7 +383,7 @@ test('the board shows unread mentions of you as a purple pill and clears it when
   const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
   const parts = readSource('ui/card/CardComments.jsx')
   const theme = CSS
-  const card = board.slice(board.indexOf('function Card('), board.indexOf('function memberRecords('))
+  const card = readSource('ui/lists/CardTile.jsx')
   assert.ok(card.indexOf('kb-card-mention') < card.indexOf('kb-card-label'), 'the pill comes first in the details row')
   assert.match(board, /state\.my_mentions/, 'counts arrive with the board\'s own sync, not a separate poll')
   assert.match(board, /cardTab !== 'comments'[\s\S]{0,260}markMentionsRead\(share, openCardId\)/)

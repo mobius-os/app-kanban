@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { CSS } from '../theme.js'
+import { readSource } from './ui-source.mjs'
 const board = readFileSync(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
 test('long lists scroll instead of compressing card content', () => {
   assert.match(CSS, /\.kb-board \{[^}]*min-height: 0/s)
@@ -39,7 +40,7 @@ test('a phone header is one row: the board menu reaches all boards and one Show 
   assert.match(phoneRules, /\.kb-board-header \.kb-homebtn,\s*\.kb-board-header \.kb-view-switch,\s*\.kb-board-header \.kb-filter-toggle,\s*\.kb-board-header \.kb-presence ~ \.kb-share-btn \{ display: none; \}/,
     'the share button hides only while avatars are showing, so sharing is always reachable')
   assert.match(phoneRules, /\.kb-switcher-row\.kb-switcher-all \{ display: flex; \}/)
-  assert.match(board, /className="kb-switcher-row kb-switcher-all" onClick=\{\(\) => \{ onOpenChange\(false\); onAllBoards\(\) \}\}/)
+  assert.match(readSource('ui/header/BoardSwitcher.jsx'), /className="kb-switcher-row kb-switcher-all" onClick=\{\(\) => \{ onOpenChange\(false\); onAllBoards\(\) \}\}/)
   assert.match(board, /<BoardPresence members=\{displayMembers\} onOpen=\{\(\) => setShareOpen\(true\)\} \/>\}[^]*?kb-iconbtn kb-filter-toggle[^]*?className="kb-iconbtn kb-share-btn"/, 'avatars come before the share button they replace')
   const sheetAt = board.indexOf('className="kb-sheet kb-show-sheet"')
   const sheet = board.slice(sheetAt, board.indexOf('<div className="kb-divider" />', sheetAt))
@@ -56,7 +57,7 @@ test('every board with lists gets the phone list bar, so a single list still has
 })
 
 test('on a phone a person who is the card’s only detail sits beside the title', () => {
-  const card = board.slice(board.indexOf('function Card('), board.indexOf('function memberRecords('))
+  const card = readSource('ui/lists/CardTile.jsx')
   assert.match(card, /const personOnly = Boolean\(assignee\) && !\(mentions \|\| labelled \|\| dueStatus \|\| progress\.total \|\| pullCount \|\| attachments\.length\)/)
   assert.match(phoneRules, /\.kb-card\.is-person-only \.kb-card-meta \{ position: absolute;/)
   assert.match(phoneRules, /\.kb-col \{ flex: 0 0 auto; width: calc\(100vw - 32px\); max-width: none;/, 'one list fills the screen, without the next one peeking in')
@@ -95,7 +96,8 @@ test('sheets close with Close, never with the name of the Done list', () => {
   const show = board.slice(board.indexOf('className="kb-sheet kb-show-sheet"'), board.indexOf('{filterControls}', board.indexOf('className="kb-sheet kb-show-sheet"')))
   assert.match(show, />Close<\/button>/)
   assert.doesNotMatch(show, />Done</)
-  const assignee = board.slice(board.indexOf('<div className="kb-assignee-mobile-head">'), board.indexOf('<div className="kb-assignee-mobile-head">') + 300)
+  const picker = readSource('ui/card/AssigneePicker.jsx')
+  const assignee = picker.slice(picker.indexOf('<div className="kb-assignee-mobile-head">'), picker.indexOf('<div className="kb-assignee-mobile-head">') + 300)
   assert.match(assignee, />Close<\/button>/)
   assert.doesNotMatch(assignee, />Done</)
 })

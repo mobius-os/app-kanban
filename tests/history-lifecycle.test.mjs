@@ -15,6 +15,7 @@ import { attachmentPath } from '../attachments.js'
 import { enqueuePendingBoardOp, readPendingBoardOps } from '../pendingOps.js'
 import { CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
 import { asOlderHost } from './older-host.mjs'
+import { readSource } from './ui-source.mjs'
 
 beforeEach(() => configureSync('fixture', 1))
 
@@ -309,8 +310,7 @@ test('a cleanup that fails is reported after the board itself is gone', async ()
 })
 
 test('a colour-only label and the card counts are announced to screen readers', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const tile = board.slice(board.indexOf('function Card('), board.indexOf('function memberRecords('))
+  const tile = readSource('ui/lists/CardTile.jsx')
   for (const name of ['kb-card-label', 'kb-card-count']) {
     for (const span of tile.match(new RegExp(`<span className=[^>]*${name}[^>]*>`, 'gu'))) {
       assert.match(span, /role="img"/u, span)

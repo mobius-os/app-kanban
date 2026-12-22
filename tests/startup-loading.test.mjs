@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import { CSS } from '../theme.js'
+import { allUiSource } from './ui-source.mjs'
 
 const app = readFileSync(new URL('../index.jsx', import.meta.url), 'utf8')
 const board = readFileSync(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
@@ -39,7 +40,7 @@ test('the all-boards destination is persisted instead of reopening a stale board
 test('an individual board uses a shaped skeleton rather than a second visible loading message', () => {
   assert.match(board, /className="kb-board kb-board-skeleton" role="status" aria-busy="true"/)
   assert.match(board, /className="kb-visually-hidden">Loading board…<\/span>/)
-  assert.doesNotMatch(board, /: 'Loading board…'/)
+  assert.doesNotMatch(allUiSource(), /: 'Loading board…'/)
   assert.match(CSS, /\.kb-board-skeleton-col \{[^}]*flex: 0 0 336px/s)
   assert.match(CSS, /\.kb-board-skeleton-card \{[^}]*height: 92px/s)
 })

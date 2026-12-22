@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ShareSheet} from './ui/Board.jsx'
+import {ShareSheet} from './ui/share/ShareSheet.jsx'
 import {configureSync} from './sync.js'
 import {CSS} from './theme.js'
 const entry={oid:'a'.repeat(32),host:'fixture.example',hosted:true,role:'editor',publishing:true,transport:'kanban/1'}

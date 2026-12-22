@@ -16,7 +16,7 @@ import { casMutate } from '../storage.js'
 import { acceptSharedPoll, cacheSubscriptionIsAuthoritative, rememberSharedState } from '../sync.js'
 import { createBoardRepository, replayOutcomeForBoardError } from '../boardRepository.js'
 import { CSS } from '../theme.js'
-import { readSource } from './ui-source.mjs'
+import { allUiSource, readSource } from './ui-source.mjs'
 
 function memoryStorage() {
   const values = new Map()
@@ -335,33 +335,33 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.equal(sheetSource.match(/<DueChip/g).length, 1, 'one due-date control for every screen size')
   assert.equal(sheetSource.match(/<StatusPill/g).length, 1, 'one status control for every screen size')
   assert.match(readSource('ui/card/CardFooter.jsx'), /className="kb-card-footer"/)
-  assert.match(boardSource, /className="kb-title-display kb-editable-field"/)
+  assert.match(readSource('ui/card/CardTitleEditor.jsx'), /className="kb-title-display kb-editable-field"/)
   assert.match(readSource('ui/card/DescriptionSection.jsx'), /<LinkifiedText text=\{text\} \/>/)
   assert.match(inlineText, /contentEditable="plaintext-only"/)
   assert.match(inlineText, /role="textbox"[\s\S]*tabIndex=\{0\}/)
   assert.match(inlineText, /document\.activeElement === editorRef\.current[\s\S]*if \(!isFocused && !dirtyRef\.current\) renderText\(savedText\)/)
   assert.match(readSource('ui/card/DescriptionSection.jsx'), /label="Card description"[\s\S]*links/)
-  assert.match(boardSource, /className="kb-card-open"[^\n]*aria-label=/)
+  assert.match(readSource('ui/lists/CardTile.jsx'), /className="kb-card-open"[^\n]*aria-label=/)
   assert.match(inlineText, /event\.key === 'Escape'[\s\S]*onCancel\?\.\(\)/)
   assert.match(themeSource, /\.kb-notes-display \{[^}]*flex: 0 0 auto;[^}]*max-height: none/)
   assert.match(inlineText, /data-modal-inline-editor/)
   assert.match(boardSource, /setDraftCard\(\{ boardId, columnId: colId, card \}\)/)
   assert.match(boardSource, /isDraftCard \? createDraftCard\(openCard_\.id, \{ title \}\) : updateCard\(openCard_\.id, \{ title \}\)/)
-  assert.doesNotMatch(boardSource, /onCancel=\{\(\) => \{ mutate\(\{ type: 'delete-card'/)
+  assert.doesNotMatch(allUiSource(), /onCancel=\{\(\) => \{ mutate\(\{ type: 'delete-card'/)
   assert.match(readSource('ui/card/CardFooter.jsx'), /className="kb-btn kb-delete-card"/)
   assert.match(boardSource, /className="kb-iconbtn kb-card-close" aria-label="Close card"/)
   assert.doesNotMatch(heading, />Done</, 'closing a card is not labelled like the Done list')
-  assert.doesNotMatch(boardSource, /kb-card-more-heading/)
-  assert.doesNotMatch(boardSource, /<h3>Position<\/h3>/, 'cards reorder by drag and drop, not a Position section')
+  assert.doesNotMatch(allUiSource(), /kb-card-more-heading/)
+  assert.doesNotMatch(allUiSource(), /<h3>Position<\/h3>/, 'cards reorder by drag and drop, not a Position section')
   assert.match(readSource('ui/card/StatusPill.jsx'), /role="menuitemradio"\s*aria-checked=\{column\.id === columnId\}/)
-  assert.match(boardSource, /function AssigneePicker/)
-  assert.match(boardSource, />Assign to me</)
-  assert.match(boardSource, /placeholder=\{share \? 'Search people…' : 'Search or enter a name…'\}/)
-  assert.doesNotMatch(boardSource, /<select/)
+  assert.match(readSource('ui/card/AssigneePicker.jsx'), /function AssigneePicker/)
+  assert.match(readSource('ui/card/AssigneePicker.jsx'), />Assign to me</)
+  assert.match(readSource('ui/card/AssigneePicker.jsx'), /placeholder=\{share \? 'Search people…' : 'Search or enter a name…'\}/)
+  assert.doesNotMatch(allUiSource(), /<select/)
   assert.match(boardSource, /<BoardPresence members=\{displayMembers\}/)
-  assert.match(boardSource, /await onRefreshMembers\?\.\(\)/)
+  assert.match(readSource('ui/share/ShareSheet.jsx'), /await onRefreshMembers\?\.\(\)/)
   // Board cards read like the open card: title, the start of the description, one attachment, then details.
-  const tile = boardSource.slice(boardSource.indexOf('function Card('), boardSource.indexOf('function memberRecords('))
+  const tile = readSource('ui/lists/CardTile.jsx')
   assert.ok(['kb-card-title${', 'className="kb-card-notes"', '<CardTileAttachment', 'className="kb-card-meta"']
     .every((marker, index, markers) => tile.indexOf(marker) > (index ? tile.indexOf(markers[index - 1]) : -1)),
     'a board card reads title, description, attachment, then the details row')
@@ -393,8 +393,8 @@ test('card-title links open directly and pull-request status stays informational
   const themeSource = CSS
   const storageSource = await readFile(new URL('../storage.js', import.meta.url), 'utf8')
   // The title area may start with the "changed" dot; the title itself stays a linkified title.
-  assert.match(boardSource, /kb-card-title[^]{0,260}?<LinkifiedText text=\{shownTitle\}/)
-  assert.match(boardSource, /if \(!e\.target\.closest\('a'\)\) onDragStart/)
+  assert.match(readSource('ui/lists/CardTile.jsx'), /kb-card-title[^]{0,260}?<LinkifiedText text=\{shownTitle\}/)
+  assert.match(readSource('ui/lists/CardTile.jsx'), /if \(!e\.target\.closest\('a'\)\) onDragStart/)
   assert.match(boardSource, /pullRequestStatus\(response\.status/)
   const partsSource = readSource('ui/card/PullRequestSection.jsx')
   assert.match(partsSource, /kb-pr-status/)
@@ -403,7 +403,7 @@ test('card-title links open directly and pull-request status stays informational
   assert.match(boardSource, /type: 'edit-pull-request'/)
   assert.match(partsSource, /Add pull request/)
   assert.match(storageSource, /pullRequestUrls/)
-  assert.doesNotMatch(boardSource, /moveCard\(card\.id, done\.id, null\)/)
+  assert.doesNotMatch(allUiSource(), /moveCard\(card\.id, done\.id, null\)/)
   assert.match(themeSource, /\.kb-pr-line/)
 })
 

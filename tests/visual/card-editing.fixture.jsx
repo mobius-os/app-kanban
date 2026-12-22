@@ -1,13 +1,9 @@
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  BoardPresence,
-  LabelPicker,
-  AssigneePicker,
-  CardTitleEditor,
-  CardNotesEditor,
-  ChecklistEditor,
-} from './ui/Board.jsx'
+import { LabelPicker, CardNotesEditor, ChecklistEditor } from './ui/Board.jsx'
+import { BoardPresence } from './ui/header/BoardPresence.jsx'
+import { AssigneePicker } from './ui/card/AssigneePicker.jsx'
+import { CardTitleEditor } from './ui/card/CardTitleEditor.jsx'
 import { CSS } from './theme.js'
 
 // Synthetic raster avatar: no account photos or live profile reads.

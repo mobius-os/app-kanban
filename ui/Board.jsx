@@ -1,6 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, useCallback } from 'react'
-import { createPortal } from 'react-dom'
-import { AtSign, Check, ChevronDown, ChevronLeft, ChevronRight, Filter, Grid, MagnifyingGlassSearch, Paperclip, Plus, PullRequestOpen, Share, SquareCheckCheckboxChecked, User, X } from '@openai/apps-sdk-ui/components/Icon'
+import { Check, ChevronLeft, ChevronRight, Filter, Grid, Plus, Share, X } from '@openai/apps-sdk-ui/components/Icon'
 import { uid, subscribeBoard, getBoard, boardPath, normalizeBoard, loadUi, saveBoardView, saveListFolds, saveSeenCards, loadAssignmentLog, subscribeAssignmentLog, updateAssignmentLog } from '../storage.js'
 import {
   assignmentRef,
@@ -14,7 +13,7 @@ import {
   normalizeBoardView,
   sameAssignment,
 } from '../assignment.js'
-import { loadMemberAvatar, resolveMemberHandles, pullShared, createInvite, inviteByHandle, getMembers, revokeCollaborator, groupCollaborators, collaboratorForHost, selfCollaborator, inviteDeliveryNotice, shareBoard, cacheSubscriptionIsAuthoritative, rememberSharedState, sharedBoardPollDelay, acceptSharedPoll, createSharedRefreshLifecycle, notifyOwner, markMentionsRead } from '../sync.js'
+import { loadMemberAvatar, resolveMemberHandles, pullShared, getMembers, collaboratorForHost, selfCollaborator, cacheSubscriptionIsAuthoritative, rememberSharedState, sharedBoardPollDelay, acceptSharedPoll, createSharedRefreshLifecycle, notifyOwner, markMentionsRead } from '../sync.js'
 import { alertCapacity, formatBytes } from '../capacityAlerts.js'
 import { applyBoardOp, columnMoveAnchor, cardPullUrls, hasExternalNotes } from '../operations.js'
 import { cardTimeline, mergeActivity, entryAuthorship, MAX_NOTES_CHARS } from '../activity.js'
@@ -33,7 +32,7 @@ import { useModalFocus } from './modalFocus.js'
 import { mentionedMemberIds } from '../comments.js'
 import { appVisible, onAppVisibilityChange } from '../visibility.js'
 import { AttachedNotice, AttachmentsSection } from './card/AttachmentsSection.jsx'
-import { AttachmentImage, CardTileAttachment } from './card/AttachmentImage.jsx'
+import { AttachmentImage } from './card/AttachmentImage.jsx'
 import { CardActivity } from './card/CardActivity.jsx'
 import { CardComments } from './card/CardComments.jsx'
 import { CardFooter } from './card/CardFooter.jsx'
@@ -42,12 +41,9 @@ import { ChecklistSection } from './card/ChecklistSection.jsx'
 import { CopyCardButton } from './card/CopyCardButton.jsx'
 import { DescriptionSection } from './card/DescriptionSection.jsx'
 import { DueChip } from './card/DueChip.jsx'
-import { dueTone } from './card/dueDates.js'
-import { InlineCardText } from './card/InlineCardText.jsx'
 import { LabelChip } from './card/LabelChip.jsx'
-import { LinkifiedText } from './text/LinkifiedText.jsx'
 import { MemberAvatar, memberLabel } from './people/MemberAvatar.jsx'
-import { MenuButton, pressedOutside } from './menu/popover.jsx'
+import { MenuButton } from './menu/popover.jsx'
 import { PullRequestSection } from './card/PullRequestSection.jsx'
 import { SaveControl } from './card/SaveControl.jsx'
 import { StatusPill } from './card/StatusPill.jsx'
@@ -55,614 +51,27 @@ import {
   cardAssigneeLabel,
   boardAccess,
   boardCapacity,
-  canBeUntitled,
   cardDisplayName,
   hostLimits,
   boardFingerprints,
   cardFingerprint,
   changedCardIds,
-  COLUMN_COLOR_KEYS,
   cardMatchesFilters,
-  checklistProgress,
   defaultColumnColor,
-  dueDateStatus,
-  formatDueDate,
   labelDisplayName,
   labelsInOrder,
   listIsFolded,
   visibleToFullIndex,
 } from '../domain.js'
-
-// A list's colour: none (grey) or one of the label colours.
-const LIST_COLOURS = [[null, 'No colour'], ...COLUMN_COLOR_KEYS.map(key => [key, key.charAt(0).toUpperCase() + key.slice(1)])]
-
-export const LABELS = {
-  none: 'transparent',
-  red: 'var(--kb-label-red)',
-  amber: 'var(--kb-label-amber)',
-  green: 'var(--kb-label-green)',
-  blue: 'var(--kb-label-blue)',
-  purple: 'var(--kb-label-purple)',
-  pink: 'var(--kb-label-pink)',
-}
-
-// A card on the board reads top to bottom like the open card: the full title,
-// the start of the description, one attachment, then a details row (label,
-// due date, checklist, pull requests, attachment count, person) when any of
-// those are set.
-function Card({ boardId, share, card, labelNames, mine, changed, mentions = 0, assigneeLabel, assigneeMember, lifted, onOpen, onDragStart, canWrite }) {
-  const dueStatus = dueDateStatus(card.due)
-  const progress = checklistProgress(card.checklist)
-  const assignee = (assigneeLabel ?? card.assignee)?.trim()
-  const notePreview = String(card.notes || '').trim()
-  const attachments = card.attachments || []
-  // A card with a file and no title is shown by its picture alone.
-  const shownTitle = card.title || (attachments.length ? '' : cardDisplayName(card))
-  const pullCount = cardPullUrls(card).length
-  const labelled = card.label && card.label !== 'none' && LABELS[card.label]
-  const hasDetails = Boolean(mentions || labelled || dueStatus || progress.total || pullCount || attachments.length || assignee)
-  // On a phone a person who is the card's only detail sits beside the title instead of on a row of their own.
-  const personOnly = Boolean(assignee) && !(mentions || labelled || dueStatus || progress.total || pullCount || attachments.length)
-  return (
-    <div
-      className={`kb-card${mine ? ' is-mine' : ''}${personOnly ? ' is-person-only' : ''}${lifted ? ' kb-lifted' : ''}${canWrite ? '' : ' kb-readonly'}`}
-      data-card-id={card.id}
-      onPointerDown={canWrite ? e => { if (!e.target.closest('a')) onDragStart(e, card.id) } : undefined}
-    >
-      <button type="button" className="kb-card-open" aria-label={`Open card details: ${cardDisplayName(card)}`} onClick={() => onOpen(card.id)} />
-      {(shownTitle || changed) && <div className={`kb-card-title${card.title ? '' : ' is-placeholder'}`}>
-        {changed && <span className="kb-card-new" role="img" aria-label="Changed since you last looked" />}
-        <LinkifiedText text={shownTitle} compactLinks />
-      </div>}
-      {notePreview && <div className="kb-card-notes">{notePreview}</div>}
-      <CardTileAttachment boardId={boardId} share={share} attachments={attachments} />
-      {hasDetails && <div className="kb-card-meta">
-        {/* Purple means you: unread mentions of you, cleared by opening the card's Comments tab. */}
-        {mentions > 0 && <span className="kb-card-mention" role="img" aria-label={`Mentioned you ${mentions === 1 ? 'once' : `${mentions} times`}`}>
-          <AtSign aria-hidden="true" />{mentions}
-        </span>}
-        {labelled && <span className="kb-card-label" role="img" style={{ '--kb-lc': LABELS[card.label] }} title={labelDisplayName(card.label, labelNames)}
-          aria-label={`Label: ${labelDisplayName(card.label, labelNames)}`}>{labelNames?.[card.label] || ''}</span>}
-        {dueStatus && <span className={`kb-due kb-due-${dueStatus} kb-due-tone-${dueTone(card.due)}`}>{formatDueDate(card.due)}</span>}
-        {progress.total > 0 && <span className={`kb-card-count${progress.done === progress.total ? ' is-complete' : ''}`} role="img" aria-label={`Checklist: ${progress.done} of ${progress.total} done`}>
-          <SquareCheckCheckboxChecked aria-hidden="true" />{progress.done}/{progress.total}
-        </span>}
-        {pullCount > 0 && <span className="kb-card-count" role="img" aria-label={`${pullCount} pull request${pullCount === 1 ? '' : 's'}`}>
-          <PullRequestOpen aria-hidden="true" />{pullCount}
-        </span>}
-        {attachments.length > 0 && <span className="kb-card-count" role="img" aria-label={`${attachments.length} attachment${attachments.length === 1 ? '' : 's'}`}>
-          <Paperclip aria-hidden="true" />{attachments.length}
-        </span>}
-        <span className="kb-card-meta-spacer" />
-        {assignee && <MemberAvatar member={assigneeMember || { name: assignee }} className="kb-avatar" presence={false} />}
-      </div>}
-    </div>
-  )
-}
-
-function memberRecords(metadata) {
-  const members = metadata?.members
-    ?? metadata?.metadata?.members
-    ?? metadata?.member_names
-    ?? metadata?.metadata?.member_names
-  if (members === undefined || members === null) return null
-  const entries = Array.isArray(members)
-    ? members.map((member, index) => [String(index), member, true])
-    : members && typeof members === 'object'
-      ? Object.entries(members).map(([host, member]) => [host, member, false])
-      : []
-  return groupCollaborators(entries.map(([key, member, fromArray]) => {
-    if (typeof member === 'string') {
-      return { host: fromArray ? '' : key, handle: '', name: member.trim(), role: '', pending: false }
-    }
-    const value = member && typeof member === 'object' ? member : {}
-    return {
-      member_id: value.member_id || key,
-      host: String(value.host || value.host_key || value.member_host || (fromArray ? '' : key) || '').trim(),
-      handle: String(value.handle || '').trim(),
-      name: String(value.name || value.displayName || value.display_name || '').trim(),
-      role: String(value.role || '').trim(),
-      collaborator_id: value.collaborator_id || null,
-      host_owner: value.host_owner === true,
-      pending: value.pending === true,
-      active: value.active === true,
-    }
-  }))
-}
-
-function BoardPresence({ members, onOpen }) {
-  const active = (members || []).filter(member => member.active && !member.pending)
-  if (!active.length) return null
-  const visible = active.slice(0, 3)
-  const remainder = active.length - visible.length
-  const summary = active.length === 1 ? `${memberLabel(active[0])} is active` : `${active.length} people are active`
-  return <button className="kb-presence" type="button" onClick={onOpen} aria-label={`${summary}. Open sharing.`}>
-    <span className="kb-presence-stack" aria-hidden="true">
-      {visible.map(member => <MemberAvatar key={member.host || memberLabel(member)} member={member} small />)}
-      {remainder > 0 && <span className="kb-presence-more">+{remainder}</span>}
-    </span>
-    <span className="kb-presence-label">{active.length === 1 ? '1 active' : `${active.length} active`}</span>
-  </button>
-}
-
-function BoardSwitcher({ board, boardId, boards, shareMap, canWrite, open, onOpenChange, onRename, onSelect, onCreate, onAllBoards }) {
-  const panelRef = useModalFocus(open, () => onOpenChange(false))
-
-  const cardCount = Object.keys(board.cards).length
-  const commitTitle = target => {
-    const title = target.value.trim()
-    if (title && title !== board.title) onRename(title)
-    else target.value = board.title
-  }
-
-  return (
-    <div className="kb-switcher-wrap">
-      <button
-        className="kb-switcher-button"
-        aria-label={`Switch board, current board ${board.title}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => onOpenChange(!open)}
-      >
-        <span>{board.title}</span>
-        <ChevronDown />
-      </button>
-      {open && <>
-        <div className="kb-scrim kb-switcher-scrim" onClick={() => onOpenChange(false)} />
-        <div ref={panelRef} tabIndex={-1} className="kb-sheet kb-switcher-panel" role="dialog" aria-modal="true" aria-label="Switch boards">
-          <div className="kb-sheet-grab" />
-          <div className="kb-sheet-row kb-sheet-row-between">
-            <h3>Switch boards</h3>
-            <button className="kb-btn kb-btn-quiet" onClick={() => onOpenChange(false)}>Close</button>
-          </div>
-          <label className="kb-field-label" htmlFor="kb-current-board-name">Board name</label>
-          <input id="kb-current-board-name"
-            className="kb-input kb-switcher-title"
-            defaultValue={board.title}
-            key={`switch-title-${board.title}`}
-            aria-label="Current board name"
-            readOnly={!canWrite}
-            onBlur={event => commitTitle(event.currentTarget)}
-            onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
-          />
-          <div className="kb-switcher-rows">
-            {/* Phones have no grid button in the header, so all boards are reached from here. */}
-            <button className="kb-switcher-row kb-switcher-all" onClick={() => { onOpenChange(false); onAllBoards() }}>
-              <Grid />
-              <span className="kb-switcher-row-title">All boards</span>
-            </button>
-            {boards.map(item => {
-              const current = item.id === boardId
-              const title = current ? board.title : item.title
-              const count = current ? cardCount : item.cardCount
-              return <button
-                key={item.id}
-                className={`kb-switcher-row${current ? ' kb-current' : ''}`}
-                aria-current={current ? 'page' : undefined}
-                onClick={() => {
-                  if (!current) onSelect(item.id)
-                  onOpenChange(false)
-                }}
-              >
-                <span className="kb-switcher-row-main">
-                  <span className="kb-switcher-row-title">{title}</span>
-                  <span className="kb-switcher-row-meta">
-                    {count === 1 ? '1 card' : `${count} cards`}
-                    {shareMap[item.id] && <span className="kb-shared-tag">shared</span>}
-                  </span>
-                </span>
-                {current && <Check />}
-              </button>
-            })}
-            <button className="kb-switcher-row kb-switcher-new" onClick={() => { onOpenChange(false); onCreate() }}>
-              <Plus />
-              <span className="kb-switcher-row-title">New board</span>
-            </button>
-          </div>
-        </div>
-      </>}
-    </div>
-  )
-}
-
-// `chip` is the card sheet's details row; the default is the labelled picker.
-function AssigneePicker({ card, canWrite, members, share, onUpdate, chip = false }) {
-  const rootRef = useRef(null)
-  const searchRef = useRef(null)
-  const [open, setOpen] = useState(false)
-  const menuRef = useModalFocus(open, () => setOpen(false))
-  const [query, setQuery] = useState('')
-  const [menuStyle, setMenuStyle] = useState(undefined)
-  const joined = (members || []).filter(member => !member.pending && member.host)
-  const selectedMember = collaboratorForHost(joined, card.assigneeHost)
-  const selectedLabel = cardAssigneeLabel(card, joined)
-  const selfMember = selfCollaborator(joined, share)
-  const normalizedQuery = query.trim().toLocaleLowerCase()
-  const visibleMembers = joined.filter(member => {
-    if (!normalizedQuery) return true
-    return [memberLabel(member), member.name, member.handle, member.host]
-      .some(value => String(value || '').toLocaleLowerCase().includes(normalizedQuery))
-  })
-  const privateName = !share ? query.trim() : ''
-
-  useEffect(() => {
-    if (!open) return undefined
-    const closeOnOutsidePress = event => {
-      if (pressedOutside(event, rootRef, menuRef)) setOpen(false)
-    }
-    const prevWidth = window.innerWidth
-    const closeOnResize = () => { if (window.innerWidth !== prevWidth) setOpen(false) }
-    document.addEventListener('pointerdown', closeOnOutsidePress)
-    window.addEventListener('resize', closeOnResize)
-    requestAnimationFrame(() => searchRef.current?.focus())
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePress)
-      window.removeEventListener('resize', closeOnResize)
-    }
-  }, [open])
-
-  const choose = patch => {
-    onUpdate(patch)
-    setQuery('')
-    setOpen(false)
-  }
-  const chooseMember = member => choose({ assignee: memberLabel(member), assigneeHost: member.host })
-  const chooseMe = () => {
-    if (selfMember) chooseMember(selfMember)
-    else if (!share) choose({ assignee: 'Me', assigneeHost: '' })
-  }
-  const togglePicker = () => {
-    if (open) {
-      setOpen(false)
-      return
-    }
-    const rect = rootRef.current?.getBoundingClientRect()
-    const mobile = window.matchMedia('(max-width: 640px)').matches
-    const menuHeight = Math.min(420, window.innerHeight * 0.58)
-    setMenuStyle(!mobile && rect ? {
-      top: `${Math.max(16, Math.min(rect.bottom + 6, window.innerHeight - menuHeight - 16))}px`,
-      left: `${Math.max(16, Math.min(chip ? rect.left : rect.right - 320, window.innerWidth - 336))}px`,
-    } : undefined)
-    setOpen(true)
-  }
-
-  // A viewer has nothing to choose, so an empty chip would only look actionable.
-  if (chip && !canWrite && !selectedLabel) return null
-  return (
-    <div className={chip ? 'kb-chip-wrap kb-assignee-picker' : 'kb-assignee-picker'} ref={rootRef}>
-      {chip ? <button
-        type="button"
-        className={`kb-detail-chip${selectedLabel ? ' kb-assignee-chip' : ' is-empty'}`}
-        aria-label={selectedLabel ? `Assignee: ${selectedLabel}. Change assignee` : 'Add assignee'}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        disabled={!canWrite}
-        onClick={() => canWrite && togglePicker()}
-      >
-        {selectedLabel
-          ? <><MemberAvatar member={selectedMember || { name: selectedLabel }} className="kb-chip-avatar" presence={false} />{selectedLabel}</>
-          : <><Plus aria-hidden="true" />Assignee</>}
-      </button> : <button
-        type="button"
-        className="kb-assignee-trigger"
-        aria-label={selectedLabel ? `Assignee: ${selectedLabel}` : 'Choose assignee'}
-        title={selectedLabel || 'Unassigned'}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        disabled={!canWrite}
-        onClick={() => canWrite && togglePicker()}
-      >
-        {selectedLabel
-          ? <MemberAvatar member={selectedMember || { name: selectedLabel }} className="kb-assignee-avatar" presence={false} />
-          : <span className="kb-assignee-avatar kb-assignee-avatar-empty"><User aria-hidden="true" /></span>}
-        <span className={`kb-assignee-trigger-label${selectedLabel ? '' : ' is-empty'}`}>{selectedLabel || 'Unassigned'}</span>
-        {canWrite && <ChevronDown aria-hidden="true" />}
-      </button>}
-      {open && createPortal(<>
-        <div className="kb-assignee-backdrop" data-layer-backdrop aria-hidden="true" onClick={() => setOpen(false)} />
-        <div ref={menuRef} className="kb-assignee-menu" style={menuStyle} role="dialog" aria-modal="true" aria-label="Assign card">
-          <div className="kb-assignee-mobile-head">
-            <strong>Assign card</strong>
-            <button type="button" className="kb-btn kb-btn-quiet" onClick={() => setOpen(false)}>Close</button>
-          </div>
-          <label className="kb-assignee-search">
-            <MagnifyingGlassSearch aria-hidden="true" />
-            <input
-              ref={searchRef}
-              value={query}
-              aria-label={share ? 'Search board members' : 'Search or enter a name'}
-              placeholder={share ? 'Search people…' : 'Search or enter a name…'}
-              onChange={event => setQuery(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Enter' && privateName) {
-                  event.preventDefault()
-                  choose({ assignee: privateName, assigneeHost: '' })
-                }
-              }}
-            />
-          </label>
-          <div className="kb-assignee-options" role="group" aria-label="Assignee options">
-            {(!share || selfMember) && <button type="button" className="kb-assignee-option kb-assignee-me" onClick={chooseMe}>
-              {selfMember ? <MemberAvatar member={selfMember} small presence={false} /> : <span className="kb-assignee-option-icon"><User aria-hidden="true" /></span>}
-              <span className="kb-assignee-option-copy"><strong>Assign to me</strong><small>{selfMember ? memberLabel(selfMember) : 'Me'}</small></span>
-              {selectedLabel === (selfMember ? memberLabel(selfMember) : 'Me') && <Check aria-hidden="true" />}
-            </button>}
-            <button type="button" className="kb-assignee-option" aria-pressed={!selectedLabel} onClick={() => choose({ assignee: '', assigneeHost: '' })}>
-              <span className="kb-assignee-avatar kb-assignee-avatar-empty"><User aria-hidden="true" /></span>
-              <span className="kb-assignee-option-copy"><strong>Unassigned</strong></span>
-              {!selectedLabel && <Check aria-hidden="true" />}
-            </button>
-            {visibleMembers.map(member => {
-              const label = memberLabel(member)
-              const selected = selectedMember?.host === member.host
-              return <button key={member.host} type="button" className="kb-assignee-option" aria-pressed={selected} onClick={() => chooseMember(member)}>
-                <MemberAvatar member={member} small />
-                <span className="kb-assignee-option-copy"><strong>{label}</strong>{member.name && member.name !== label && <small>{member.name}</small>}</span>
-                {selected && <Check aria-hidden="true" />}
-              </button>
-            })}
-            {privateName && privateName.toLocaleLowerCase() !== selectedLabel.toLocaleLowerCase() && <button type="button" className="kb-assignee-option" aria-pressed="false" onClick={() => choose({ assignee: privateName, assigneeHost: '' })}>
-              <MemberAvatar member={{ name: privateName }} className="kb-assignee-avatar" presence={false} />
-              <span className="kb-assignee-option-copy"><strong>Assign “{privateName}”</strong><small>Use this name</small></span>
-            </button>}
-            {share && visibleMembers.length === 0 && <div className="kb-assignee-empty">No matching people</div>}
-          </div>
-        </div>
-      </>, document.body)}
-    </div>
-  )
-}
-
-const BOARD_VIEW_OPTIONS = [
-  { id: 'all', label: 'All' },
-  { id: 'mine', label: 'Mine' },
-  { id: 'changed', label: 'Changed' },
-  { id: 'unassigned', label: 'Unassigned' },
-]
-
-// Phones show one chip instead of the view switch and filter button: it names
-// the cards being shown and opens both in one sheet. A purple dot means cards
-// changed since you last looked.
-function ShowCardsChip({ view, counts, filtered, open, onOpen }) {
-  const label = BOARD_VIEW_OPTIONS.find(option => option.id === view)?.label || 'All'
-  const changedElsewhere = view !== 'changed' && counts.changed > 0
-  return (
-    <button
-      type="button"
-      className={`kb-show-chip${filtered ? ' is-filtered' : ''}${view === 'mine' || view === 'changed' ? ' is-you' : ''}`}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      aria-label={`Showing ${label.toLocaleLowerCase()} cards, ${counts[view]}${filtered ? ', filtered' : ''}${changedElsewhere ? `, ${counts.changed} changed since you last looked` : ''}. Change what is shown.`}
-      onClick={onOpen}
-    >
-      <span>{label}</span>
-      <span className="kb-show-count" aria-hidden="true">{counts[view]}</span>
-      {filtered && <Filter aria-hidden="true" />}
-      <ChevronDown aria-hidden="true" />
-      {changedElsewhere && <span className="kb-show-dot" aria-hidden="true" />}
-    </button>
-  )
-}
-
-function BoardViewSwitch({ view, counts, onChange }) {
-  return (
-    <div className="kb-view-switch" role="group" aria-label="Show cards">
-      {BOARD_VIEW_OPTIONS.map(option => (
-        <button
-          key={option.id}
-          type="button"
-          // Purple marks what is about you: your cards, and what changed since you looked.
-          className={`kb-view-option${(option.id === 'mine' || option.id === 'changed') && counts[option.id] > 0 ? ' is-you' : ''}`}
-          aria-pressed={view === option.id}
-          aria-label={`${option.id === 'mine' ? 'My cards' : option.id === 'changed' ? 'Cards changed since you last looked' : `${option.label} cards`}, ${counts[option.id]}`}
-          onClick={() => onChange(option.id)}
-        >
-          <span>{option.label}</span>
-          <span className="kb-view-count" aria-hidden="true">{counts[option.id]}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function CardTitleEditor({ card, canWrite, autoFocus, onCommit, onCancel, onDirtyChange }) {
-  const commitTitle = value => {
-    const title = value.trim()
-    // A blank title is refused unless a file already says what the card is;
-    // an empty new card stays unsaved.
-    if (!title && !canBeUntitled(card)) return card.title || ''
-    if (title !== card.title && onCommit(title) === false) return false
-    return title
-  }
-
-  return (
-    <div className="kb-detail-field kb-title-field">
-      {canWrite ? (
-        <InlineCardText
-          key={card.id}
-          className="kb-title-display kb-editable-field"
-          value={card.title}
-          autoFocus={autoFocus}
-          placeholder="Card title…"
-          label="Card title"
-          onCommit={commitTitle}
-          onCancel={() => {
-            if (!card.title) onCancel?.()
-          }}
-          onDirtyChange={onDirtyChange}
-        />
-      ) : (
-        <div className="kb-title-display">{card.title}</div>
-      )}
-    </div>
-  )
-}
-
-function ShareSheet({ boardId, share, members, onMembersChange, onRefreshMembers, onShared, onClose, beforeShare }) {
-  const [handle, setHandle] = useState('')
-  const [role, setRole] = useState('editor')
-  const [inviteLink, setInviteLink] = useState('')
-  const [busyAction, setBusyAction] = useState(null)
-  const [notice, setNotice] = useState(null) // {kind: 'ok'|'warn'|'error', text}
-  const [inviteNotice, setInviteNotice] = useState(null)
-  const busy = busyAction !== null
-  const hosted = !!share?.hosted
-  const sheetRef = useModalFocus(true, onClose)
-
-  const start = async () => {
-    setBusyAction('sharing'); setNotice(null)
-    try {
-      await beforeShare?.()
-      const entry = await shareBoard(boardId)
-      onShared({ ...entry, hosted: true })
-    } catch (e) {
-      if (e.publication) onShared(e.publication)
-      setNotice({ kind: 'error', text: String(e?.message || e) })
-    }
-    setBusyAction(null)
-  }
-
-  const invite = async () => {
-    const who = handle.trim()
-    if (!who || busy) return
-    setBusyAction('inviting'); setInviteNotice(null)
-    try {
-      const res = await inviteByHandle(share.oid, who, role)
-      if (res.members) onMembersChange(memberRecords(res))
-      else onMembersChange(ms => [
-        ...(ms || []).filter(member => member.host !== res.host),
-        { host: res.host, handle: '', name: who, role: res.role, pending: true },
-      ])
-      const deliveryNotice = inviteDeliveryNotice(res)
-      if (deliveryNotice.kind === 'ok') setHandle('')
-      setInviteNotice(deliveryNotice)
-      await onRefreshMembers?.().catch(() => {})
-    } catch (e) {
-      setInviteNotice({ kind: 'error', text: String(e?.message || e) })
-    }
-    setBusyAction(null)
-  }
-
-  const makeInviteLink = async () => {
-    if (busy) return
-    setBusyAction('link'); setNotice(null)
-    try {
-      const res = await createInvite(share.oid, role)
-      setInviteLink(res.invite || '')
-      if (!res.invite) throw new Error('The invite link could not be created.')
-    } catch (e) {
-      setNotice({ kind: 'error', text: String(e?.message || e) })
-    }
-    setBusyAction(null)
-  }
-
-  const copyInviteLink = async () => {
-    try {
-      const copied = await window.mobius?.clipboard?.writeText(inviteLink)
-      if (!copied) { setNotice({kind:'warn',text:'Select the invite link below to copy it.'}); return }
-      setNotice({ kind: 'ok', text: 'Invite link copied.' })
-    } catch { /* the read-only field remains selectable for manual copy */ }
-  }
-
-  return (
-    <>
-      <div className="kb-scrim" onClick={onClose} />
-      <div ref={sheetRef} tabIndex={-1} className="kb-sheet" role="dialog" aria-modal="true" aria-label="Share board">
-        <div className="kb-sheet-grab" />
-        {(!share || share.publishing) && (
-          <>
-            <h3>Share this board</h3>
-            <div className="kb-empty kb-empty-left">
-              Sharing keeps the board on your Möbius and lets people you invite
-              edit it live from their own Möbius.
-            </div>
-            <button className="kb-btn kb-btn-primary" disabled={busy} onClick={start}>
-              {busyAction === 'sharing' ? 'Turning on sharing…' : share?.publishing ? 'Finish sharing' : 'Turn on sharing'}
-            </button>
-          </>
-        )}
-        {share && hosted && !share.publishing && (
-          <>
-            <div>
-              <h3>Invite someone</h3>
-              <div className="kb-sub kb-field-spaced">Use their Möbius account handle to invite every currently linked deployment. A full address invites just that deployment.</div>
-              <input
-                className="kb-input kb-field-spaced"
-                placeholder="@handle or handle@their-mobius-host"
-                value={handle}
-                onChange={e => { setHandle(e.target.value); setInviteNotice(null) }}
-                onKeyDown={e => { if (e.key === 'Enter') invite() }}
-                aria-label="Invite handle"
-              />
-              <div className="kb-chips kb-field-spaced" role="radiogroup" aria-label="Invitation role">
-                <button role="radio" aria-checked={role === 'editor'} disabled={busy} className={`kb-chip${role === 'editor' ? ' kb-on' : ''}`} onClick={() => setRole('editor')}>Can edit</button>
-                <button role="radio" aria-checked={role === 'viewer'} disabled={busy} className={`kb-chip${role === 'viewer' ? ' kb-on' : ''}`} onClick={() => setRole('viewer')}>View only</button>
-              </div>
-              <button className="kb-btn kb-btn-primary kb-field-spaced" disabled={busy || !handle.trim()} onClick={invite}>
-                {busyAction === 'inviting' ? 'Sending invite…' : 'Send invite'}
-              </button>
-              {inviteNotice && <div className={`kb-notice kb-invite-notice kb-${inviteNotice.kind}`} role={inviteNotice.kind === 'error' ? 'alert' : 'status'} aria-live="polite">
-                {inviteNotice.text}
-              </div>}
-            </div>
-            <div>
-              <h3>Share an invite</h3>
-              <button className="kb-btn kb-btn-quiet kb-field-spaced" disabled={busy} onClick={makeInviteLink}>
-                {busyAction === 'link' ? 'Creating invite link…' : 'Create invite link'}
-              </button>
-              {inviteLink && <>
-                <div className="kb-inline-field kb-field-spaced">
-                  <input className="kb-input" readOnly value={inviteLink} aria-label="Invite link" />
-                  <button className="kb-btn kb-btn-quiet" onClick={copyInviteLink}>Copy</button>
-                </div>
-                <div className="kb-sub kb-field-spaced">Send this to any Möbius user — they paste it in Kanban to join.</div>
-              </>}
-            </div>
-            <div>
-              <h3>People</h3>
-              <div className="kb-people-list">
-                {members === null && <div className="kb-empty">Loading people…</div>}
-                {members && members.map((m, index) => (
-                  <div key={`${m.host || memberLabel(m)}-${index}`} className="kb-person-row">
-                    <MemberAvatar member={m} />
-                    <span className="kb-person-copy">
-                      <span className="kb-person-name">{memberLabel(m)}</span>
-                      <span className="kb-person-meta">
-                        {m.host_owner ? 'You' : m.pending ? 'Invite pending' : m.active ? 'Active now' : 'Not active'}
-                        <span aria-hidden="true"> · </span>{m.role === 'viewer' ? 'Can view' : 'Can edit'}
-                        {m.hosts?.length > 1 && <> · {m.hosts.length} deployments</>}
-                      </span>
-                    </span>
-                    {!m.host_owner && (
-                      <button className="kb-btn kb-btn-quiet kb-danger" title={m.collaborator_id ? 'Remove access from all invited deployments' : 'Remove access'} onClick={async () => {
-                        try { await revokeCollaborator(share.oid, m); onMembersChange(ms => (ms || []).filter(member => member.member_id !== m.member_id)) } catch (e) { setNotice({ kind: 'error', text: String(e?.message || e) }) }
-                      }}>{m.hosts?.length > 1 ? (m.pending ? 'Cancel all' : 'Remove from all') : (m.pending ? 'Cancel invite' : 'Remove')}</button>
-                    )}
-                  </div>
-                ))}
-                {members && members.length === 0 && <div className="kb-empty kb-empty-left">No one has joined this board yet.</div>}
-              </div>
-            </div>
-          </>
-        )}
-        {share && !hosted && (
-          <div>
-            <h3>Shared board</h3>
-            <div className="kb-empty kb-empty-left">
-              This board lives on {share.host}. You joined as {share.role === 'viewer' ? 'a viewer' : 'an editor'}.
-            </div>
-          </div>
-        )}
-        {notice && (
-          <div className={`kb-notice kb-${notice.kind}`}>
-            {notice.text}
-          </div>
-        )}
-        <button className="kb-btn kb-btn-primary" onClick={onClose}>Done</button>
-      </div>
-    </>
-  )
-}
+import { memberRecords } from './people/memberRecords.js'
+import { LABELS, LIST_COLOURS, columnColor } from './lists/labels.js'
+import { BoardSwitcher } from './header/BoardSwitcher.jsx'
+import { BoardViewSwitch, ShowCardsChip } from './filters/BoardViewSwitch.jsx'
+import { BoardPresence } from './header/BoardPresence.jsx'
+import { Card } from './lists/CardTile.jsx'
+import { CardTitleEditor } from './card/CardTitleEditor.jsx'
+import { AssigneePicker } from './card/AssigneePicker.jsx'
+import { ShareSheet } from './share/ShareSheet.jsx'
 
 function sameCounts(left, right) {
   const keys = Object.keys(left)
@@ -1201,7 +610,6 @@ export default memo(function Board({
   }, [assignmentUndo])
 
   useEffect(() => { setAttachmentError('') }, [openCardId])
-
 
   useEffect(() => {
     let active = true
@@ -2133,7 +1541,6 @@ export default memo(function Board({
     return () => { active = false }
   }, [linkedPullsKey, online, token, pullStatusRefresh])
 
-
   if (!board) {
     const summary = boards.find(candidate => candidate.id === boardId)
     const skeletonColumns = Math.max(1, Math.min(summary?.columnCount || 3, 6))
@@ -2243,7 +1650,6 @@ export default memo(function Board({
   const closeCard = () => { setOpenCardId(null); setDraftCard(null) }
   // A card that is not on the board yet has nothing to delete.
   const canDeleteOpenCard = access.canWrite && !isDraftCard
-  const columnColor = column => column?.color ? (LABELS[column.color] || 'var(--muted)') : 'var(--muted)'
   const openDetails = openCard_ && cardDetails?.cardId === openCard_.id ? cardDetails : null
   // A shared card's long description loads separately; until it has, only a
   // shortened preview is known, so neither editing nor copying may use it.

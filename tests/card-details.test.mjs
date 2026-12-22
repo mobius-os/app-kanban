@@ -383,7 +383,7 @@ test('Kanban hides scrollbars like the Möbius shell and never styles a scrollba
 
 test('closing a menu by tapping its backdrop never taps what lies beneath it', async () => {
   const parts = readSource('ui/menu/popover.jsx')
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const board = readSource('ui/card/AssigneePicker.jsx')
   const source = parts.slice(parts.indexOf('export function pressedOutside('), parts.indexOf('export function usePopover('))
   const pressedOutside = Function(`${source.replace('export ', '')}; return pressedOutside`)()
   const root = { current: { contains: target => target.where === 'trigger' } }
@@ -411,7 +411,7 @@ test('a board picture shimmers while it loads and shrinks to its file line when 
 })
 
 test('empty detail chips use short words but keep a full accessible name', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const board = readSource('ui/card/AssigneePicker.jsx')
   assert.match(readSource('ui/card/LabelChip.jsx'), /'Add label'\}[^]*?<Plus aria-hidden="true" \/>Label<\/>/)
   assert.match(readSource('ui/card/DueChip.jsx'), /'Add due date'\}[^]*?<Plus aria-hidden="true" \/>Due date<\/>/)
   assert.match(board, /'Add assignee'\}[^]*?<Plus aria-hidden="true" \/>Assignee<\/>/)

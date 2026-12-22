@@ -110,7 +110,16 @@
     "ui/card/dueDates.js",
     "ui/menu/popover.jsx",
     "ui/people/MemberAvatar.jsx",
-    "ui/text/LinkifiedText.jsx"
+    "ui/text/LinkifiedText.jsx",
+    "ui/card/AssigneePicker.jsx",
+    "ui/card/CardTitleEditor.jsx",
+    "ui/filters/BoardViewSwitch.jsx",
+    "ui/header/BoardPresence.jsx",
+    "ui/header/BoardSwitcher.jsx",
+    "ui/lists/CardTile.jsx",
+    "ui/lists/labels.js",
+    "ui/people/memberRecords.js",
+    "ui/share/ShareSheet.jsx"
   ],
   "store": {
     "tagline": "Boards that open where you left off — and that your friends can join.",

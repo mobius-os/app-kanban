@@ -7,6 +7,7 @@ import { canBeUntitled, cardDisplayName, cardMatchesFilters } from '../domain.js
 import { applyBoardOp } from '../operations.js'
 import { uploadFilesToCard } from '../attachments.js'
 import { CSS } from '../theme.js'
+import { allUiSource } from './ui-source.mjs'
 
 const source = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8')
 const picture = { id: 'f1', name: 'whiteboard.png', mime: 'image/webp', size: 1200 }
@@ -134,11 +135,12 @@ test('the open card passes its own id to draft creation, which refuses any other
 
 test('a blank title is kept only on a card with a file, and a picture card does not grab focus when opened', async () => {
   const board = await source('ui/Board.jsx')
-  assert.match(board, /if \(!title && !canBeUntitled\(card\)\) return card\.title \|\| ''/)
+  assert.match(await source('ui/card/CardTitleEditor.jsx'), /if \(!title && !canBeUntitled\(card\)\) return card\.title \|\| ''/)
   assert.match(board, /autoFocus=\{isNewCard && !openCard_\.title\}/,
     'only a card being created focuses its title; reopening a picture card must not raise the phone keyboard')
-  assert.match(board, /aria-label=\{`Open card details: \$\{cardDisplayName\(card\)\}`\}/)
-  assert.match(board, /const shownTitle = card\.title \|\| \(attachments\.length \? '' : cardDisplayName\(card\)\)/,
+  const tile = await source('ui/lists/CardTile.jsx')
+  assert.match(tile, /aria-label=\{`Open card details: \$\{cardDisplayName\(card\)\}`\}/)
+  assert.match(tile, /const shownTitle = card\.title \|\| \(attachments\.length \? '' : cardDisplayName\(card\)\)/,
     'a card with a file and no title is shown by its picture alone')
 })
 
@@ -147,7 +149,7 @@ test('a blank title is kept only on a card with a file, and a picture card does 
 test('a card being created has the saved card’s frame, so saving it moves nothing', async () => {
   const board = await source('ui/Board.jsx')
   const sheet = board.slice(board.indexOf('className="kb-card-toolbar"'))
-  assert.doesNotMatch(board, /is-tabbed/, 'there is one card frame, not a tabbed one and a draft one')
+  assert.doesNotMatch(allUiSource(), /is-tabbed/, 'there is one card frame, not a tabbed one and a draft one')
   assert.match(board, /\(isDraftCard \? column\.id === draftCard\.columnId : column\.cardIds\.includes\(openCard_\.id\)\)/,
     'a new card shows the list whose Add card was pressed')
   assert.match(board, /isDraftCard\s*\? setDraftCard\(current => \(\{ \.\.\.current, columnId \}\)\)\s*: moveCard\(openCard_\.id, columnId, null\)/,
@@ -186,7 +188,7 @@ test('the paste hint is written out, and a new card can take files', async () =>
   const section = parts.slice(parts.indexOf('export function AttachmentsSection'), parts.indexOf('export function AttachedNotice'))
   assert.match(section, /className="kb-attach-hint">Paste <span className="kb-attach-hint-drop">or drop <\/span>files here</)
   assert.doesNotMatch(section, /isDraft/, 'attachments are not locked until a title exists')
-  assert.doesNotMatch(board, /disabled=\{isDraftCard \|\| attachmentBusy\}/)
+  assert.doesNotMatch(allUiSource(), /disabled=\{isDraftCard \|\| attachmentBusy\}/)
   const touch = CSS.slice(CSS.indexOf('@media (hover: none) {'))
   assert.ok(touch.slice(0, touch.indexOf('\n  }')).includes('.kb-attach-hint-drop { display: none; }'), 'a touch screen cannot drop a file')
 })
