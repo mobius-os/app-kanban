@@ -181,7 +181,7 @@ test('a removal still waiting to be sent does not count as done', async () => {
   assert.deepEqual(leftAbout(server), [`${history}1.json`, record])
 
   server.refused.set(`${history}1.json`, 403)
-  await assert.rejects(resumeBoardCleanups(storage), /1 file/)
+  await assert.rejects(resumeBoardCleanups(storage), /1\.json rejected/)
   assert.deepEqual(leftAbout(server), [`${history}1.json`, record])
 
   server.refused.clear()
@@ -286,20 +286,22 @@ for (const older of [false, true]) {
   })
 }
 
-test('a board the server refuses to delete keeps everything and stays listed', async () => {
-  const server = boardWithHistory(['1.json'], { [log]: {} })
-  server.refused.set(board, 403)
-  const storage = createDevice(server)
-  await assert.rejects(deleteBoard('b', storage), /could not be deleted/)
-  assert.deepEqual(leftAbout(server), [`${history}1.json`, log, record, board].sort())
-  assert.deepEqual(await shownBoards(storage), ['b', 'keep'])
-})
+for (const older of [false, true]) {
+  test(`a board the server refuses to delete keeps everything and stays listed on ${older ? 'an older' : 'the current'} runtime`, async () => {
+    const server = boardWithHistory(['1.json'], { [log]: {} })
+    server.refused.set(board, 403)
+    const storage = createDevice(server, { older })
+    await assert.rejects(deleteBoard('b', storage), /could not be deleted/)
+    assert.deepEqual(leftAbout(server), [`${history}1.json`, log, record, board].sort())
+    assert.deepEqual(await shownBoards(storage), ['b', 'keep'])
+  })
+}
 
 for (const path of [`${history}1.json`, log, alerts]) {
   test(`a refused removal of ${path} is reported, and the rest still goes`, async () => {
     const server = boardWithHistory(['1.json', '2.json'], { [log]: {}, [alerts]: {} })
     server.refused.set(path, 403)
-    await assert.rejects(deleteBoard('b', createDevice(server)), /some of what was kept about it could not be: 1 file/)
+    await assert.rejects(deleteBoard('b', createDevice(server)), /some of what was kept about it could not be: .+ rejected \(403\)/)
     assert.deepEqual(leftAbout(server), [path, record].sort())
   })
 }
