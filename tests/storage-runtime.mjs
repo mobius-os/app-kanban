@@ -34,9 +34,9 @@ export function createServer(files = {}) {
 }
 
 // One device: writes and removals queue in an outbox that is sent in order, one
-// the server refuses is dropped, and only durableWrite says so. Listings and
-// plain reads show the outbox on top of what the server (or the last copy)
-// holds. `older` is the runtime from before listings had a status.
+// the server refuses is dropped and rejects. Listings and plain reads show the
+// outbox on top of what the server (or the last copy) holds. `older` is the
+// runtime from before listings had a status, where only durableWrite rejects.
 export function createDevice(server, { older = false } = {}) {
   let outbox = []
   let sending = Promise.resolve()
@@ -63,7 +63,11 @@ export function createDevice(server, { older = false } = {}) {
     await drain()
     return op
   }
-  const settled = op => op.status ? { synced: true } : { queued: true }
+  const refusal = ({ path, status }) => Object.assign(new Error(`${path} rejected (${status})`), { status, code: status === 412 ? 'conflict' : 'dead_letter' })
+  const settled = op => {
+    if (op.status >= 400 && !older) throw refusal(op)
+    return op.status ? { synced: true } : { queued: true }
+  }
 
   async function listWithStatus(prefix) {
     let answer = { status: 503 }
@@ -96,9 +100,9 @@ export function createDevice(server, { older = false } = {}) {
     async set(path, value) { return settled(await change('PUT', path, value)) },
     async remove(path) { return settled(await change('DELETE', path)) },
     async durableWrite(path, value, conditions) {
-      const { status } = await change('PUT', path, value, conditions)
-      if (status >= 400) throw Object.assign(new Error(`${path} rejected (${status})`), { status, code: status === 412 ? 'conflict' : 'dead_letter' })
-      return { durability: status ? 'synced' : 'queued' }
+      const op = await change('PUT', path, value, conditions)
+      if (op.status >= 400) throw refusal(op)
+      return { durability: op.status ? 'synced' : 'queued' }
     },
     async list(prefix) { return (await listWithStatus(prefix)).entries },
     async pendingCount() { return outbox.length },

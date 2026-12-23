@@ -94,7 +94,10 @@ async function cleanUpBoard(id, storage) {
 export async function deleteBoard(id, storage = globalThis.window?.mobius?.storage) {
   const { durability } = await saveRecord(id, storage, { deleteBoard: true })
   if (durability !== 'synced') return { complete: false }
-  const removal = await storage.remove(boardPath(id))
+  // A refused removal rejects, and on older Möbius versions settles like one that
+  // worked: either way the server says below whether the board is still there.
+  let removal = null
+  try { removal = await storage.remove(boardPath(id)) } catch (error) { if (error?.code !== 'dead_letter') throw error }
   const board = removal?.queued ? null : await readServer(storage, boardPath(id))
   if (!board) return { complete: false }
   if (board.exists) {
