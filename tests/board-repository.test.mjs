@@ -199,3 +199,32 @@ test('discovery bounds simultaneous reads without losing order or unavailable bo
   assert.equal(rows.filter(row => row.authority === 'private').length, ids.length - 1)
   assert.ok(peak > 1 && peak <= 6, 'peak simultaneous reads: ' + peak)
 })
+
+test('discovery starts the next board as soon as any slot frees, while other reads are still open', async () => {
+  const f = fixture()
+  const ids = Array.from({ length: 8 }, (_, index) => 'board-' + index)
+  f.storage.list = async () => ids.map(id => ({ name: id + '.json' }))
+  const read = f.storage.getWithVersion
+  const started = [], finish = {}, held = {}
+  f.storage.getWithVersion = async path => {
+    const id = ids.find(id => path === 'boards/' + id + '.json')
+    if (id && !held[id]) {
+      started.push(id)
+      held[id] = new Promise(resolve => { finish[id] = resolve })
+    }
+    await held[id]
+    return read(path)
+  }
+  const settle = () => new Promise(setImmediate)
+  const listing = createBoardRepository(f).list()
+  await settle()
+  assert.deepEqual(started, ids.slice(0, 6))
+  finish['board-3']()
+  await settle()
+  assert.deepEqual(started, ids.slice(0, 7))
+  finish['board-6']()
+  await settle()
+  assert.deepEqual(started, ids)
+  for (const id of ids.toReversed()) finish[id]()
+  assert.deepEqual((await listing).map(row => row.id), ids)
+})

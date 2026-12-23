@@ -157,13 +157,19 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
       }
     }
     // A read can load an entire board or contact a remote host. Bound
-    // the number in flight while retaining directory order.
+    // the number in flight while retaining directory order. Each worker takes
+    // the next board itself, so one slow read holds up only its own slot.
     const ordered = [...ids]
-    const rows = []
-    const batchSize = 6
-    for (let i = 0; i < ordered.length; i += batchSize) {
-      rows.push(...await Promise.all(ordered.slice(i, i + batchSize).map(describeBoard)))
+    const rows = new Array(ordered.length)
+    const maxReads = 6
+    let next = 0
+    async function describeRemaining() {
+      while (next < ordered.length) {
+        const index = next++
+        rows[index] = await describeBoard(ordered[index])
+      }
     }
+    await Promise.all(Array.from({ length: maxReads }, describeRemaining))
     return rows
   }
 
