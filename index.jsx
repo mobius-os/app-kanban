@@ -28,11 +28,14 @@ async function readBoardDirectory() {
 }
 
 // Finish what a board deleted before a reload, a closed frame or while
-// offline still owes; its tile is gone, so nothing else would retry it.
-function resumeCleanups() {
-  resumeBoardCleanups().catch(e => {
+// offline still owes; its tile is gone, so nothing else would retry it. That
+// can also bring a board back, when the server refuses its delete.
+async function resumeCleanups(refresh) {
+  const owed = await resumeBoardCleanups().catch(e => {
     window.mobius?.signal?.('error', { message: String(e?.message || e), source: 'delete-board' })
+    return true
   })
+  if (owed) refresh()
 }
 
 function useAppVisible() {
@@ -129,7 +132,7 @@ export default function App({ appId, token }) {
       window.mobius?.signal?.('error', {source:'membership-recovery',message:String(error?.message || error)})
       return null
     })
-    resumeCleanups()
+    resumeCleanups(refresh)
     ;(async () => {
       try {
         await migrateLegacy()
@@ -196,7 +199,7 @@ export default function App({ appId, token }) {
     let wasOnline = window.mobius?.online !== false
     const updateOnlineStatus = (next) => {
       setOnline(next)
-      if (next && !wasOnline) { refresh(); resumeCleanups() }
+      if (next && !wasOnline) { refresh(); resumeCleanups(refresh) }
       wasOnline = next
     }
     const unsubscribeOnline = typeof window.mobius?.onOnlineChange === 'function'

@@ -5,7 +5,7 @@
 // board's own records live on its host, which deletes them
 // (collaboration/service.py). Keep this list in step with every per-board
 // path the app writes.
-import { boardPath, assignmentLogPath, forgetBoardViews } from './storage.js'
+import { boardPath, assignmentLogPath, CLEANUP_PREFIX, forgetBoardViews } from './storage.js'
 import { activityPrefix } from './activity.js'
 import { commentsPrefix } from './comments.js'
 import { attachmentPrefix } from './attachments.js'
@@ -14,96 +14,137 @@ import { forgetCapacityAlerts } from './capacityAlerts.js'
 
 export const boardDataPrefixes = boardId => [activityPrefix(boardId), commentsPrefix(boardId), attachmentPrefix(boardId), ...boardQueuePrefixes(boardId)]
 
-// Deleting a board first records that its cleanup is owed, so a reload, a
-// closed frame or an offline delete cannot strand files once the board tile is
-// gone. The record stays until a fresh server listing shows every board
-// directory empty; Kanban resumes owed cleanups when it opens or reconnects.
-const CLEANUP_PREFIX = 'board-cleanups/'
+// Deleting a board first saves a record that its cleanup is owed, so a reload,
+// a closed frame or a lost connection cannot strand files once the board is
+// gone. While the record says `deleteBoard`, the board itself still has to go
+// and stays hidden (storage.js listBoardsWithStatus). That delete is sent only
+// once the server holds the record: a record still in the outbox can be refused
+// after the board is gone. Kanban resumes owed cleanups when it opens or
+// reconnects.
 const cleanupPath = id => `${CLEANUP_PREFIX}${encodeURIComponent(String(id))}.json`
+const saveRecord = (id, storage, step = {}) => storage.durableWrite(cleanupPath(id), { boardId: id, ...step })
 
-// An older runtime without listing status only offers its plain listing.
-async function listPrefix(storage, prefix) {
-  return typeof storage.listWithStatus === 'function'
-    ? storage.listWithStatus(prefix)
-    : { entries: await storage.list(prefix), complete: true, source: 'server' }
+// What the server holds at `path`, or null when it did not say (offline, or an
+// error). Unknown never counts as absent: it keeps the board's data and its
+// cleanup record.
+async function readServer(storage, path) {
+  try {
+    const { value, version, offline } = await storage.getWithVersion(path)
+    // An older runtime hides a file behind its unsent removal but still reports
+    // the server's version, so a version alone means the file is there.
+    return offline ? null : { value, exists: value != null || version != null }
+  } catch {
+    return null
+  }
 }
-const isFresh = listing => listing?.complete === true && listing.source === 'server'
 
-// Resolves true once the directory is confirmed empty, false when that cannot
-// be confirmed yet (removals still queued, or no fresh listing), and throws
-// when a removal failed or a removed file is still on the server.
-async function removePrefix(storage, prefix) {
-  const listing = await listPrefix(storage, prefix)
-  if (!Array.isArray(listing?.entries)) throw new Error(`Could not list ${prefix}`)
-  if (isFresh(listing) && listing.entries.length === 0) return true
+// How many files the server still keeps about a board, or null when unknown.
+// Listings hide files whose removal is unsent, and a removal the server refuses
+// settles like one that worked, so count only with an empty outbox on both
+// sides of a fresh listing. An older runtime cannot say its listing is fresh.
+async function countFilesLeft(id, storage) {
+  if (typeof storage.listWithStatus !== 'function' || await storage.pendingCount() !== 0) return null
+  const [log, ...listings] = await Promise.all([
+    readServer(storage, assignmentLogPath(id)),
+    ...boardDataPrefixes(id).map(prefix => storage.listWithStatus(prefix)),
+  ])
+  const answered = log && listings.every(listing => listing.complete === true && listing.source === 'server')
+  if (!answered || await storage.pendingCount() !== 0) return null
+  return listings.reduce((count, listing) => count + listing.entries.length, log.exists ? 1 : 0)
+}
 
-  // Prefixes already run concurrently. Keep one removal in flight per
-  // prefix, and finish the other files even when one removal fails.
+// Prefixes run concurrently. Keep one removal in flight per prefix, and finish
+// the other files even when one removal fails.
+async function removeFiles(storage, prefix) {
   let failure
-  let queued = false
-  for (const item of listing.entries) {
+  for (const item of await storage.list(prefix) || []) {
     try {
-      if ((await storage.remove(`${prefix}${item.name}`))?.queued) queued = true
+      await storage.remove(`${prefix}${item.name}`)
     } catch (error) {
       failure ??= error || new Error('File removal failed')
     }
   }
   if (failure) throw failure
-  if (queued) return false
+}
 
-  // A cached listing can miss files added elsewhere, and a removal the server
-  // refused still settles as synced, so only a fresh listing proves cleanup.
-  const after = await listPrefix(storage, prefix)
-  if (!isFresh(after) || !Array.isArray(after.entries)) return false
-  if (after.entries.length) throw new Error(`${after.entries.length} file(s) in ${prefix} could not be removed`)
+// Call only for a board confirmed absent from the server. Resolves whether
+// everything is confirmed gone, which is what retires the cleanup record.
+async function cleanUpBoard(id, storage) {
+  // A board created with this id from now on is a new one and must be kept.
+  await saveRecord(id, storage)
+  forgetLegacyQueue(id)
+  const results = await Promise.allSettled([
+    ...boardDataPrefixes(id).map(prefix => removeFiles(storage, prefix)),
+    storage.remove(assignmentLogPath(id)),
+    forgetCapacityAlerts(storage, id),
+    forgetBoardViews(id, storage),
+  ])
+  const failed = results.find(result => result.status === 'rejected')
+  const left = failed ? null : await countFilesLeft(id, storage)
+  if (failed || left) throw new Error(`The board was deleted, but some of what was kept about it could not be: ${failed ? failed.reason?.message || failed.reason : `${left} file(s)`}`)
+  if (left === null) return false
+  await storage.remove(cleanupPath(id))
   return true
 }
 
-async function cleanUpBoard(id, storage) {
-  forgetLegacyQueue(id)
-  const results = await Promise.allSettled([
-    ...boardDataPrefixes(id).map(prefix => removePrefix(storage, prefix)),
-    storage.remove(assignmentLogPath(id)).then(result => !result?.queued),
-    forgetCapacityAlerts(storage, id).then(() => true),
-    forgetBoardViews(id, storage).then(() => true),
-  ])
-  const failed = results.find(result => result.status === 'rejected')
-  if (failed) throw new Error(`The board was deleted, but some of what was kept about it could not be: ${failed.reason?.message || failed.reason}`)
-  const complete = results.every(result => result.value === true)
-  if (complete) await storage.remove(cleanupPath(id))
-  return complete
-}
-
-// The board goes first and every cleanup is attempted. Any that failed is
-// reported as an error; the cleanup record retries what remains later.
-// Resolves { complete } so a cleanup still waiting on the server is known.
+// Rejects when the server refused the record or the board's removal; the board
+// then keeps its data. Every cleanup is attempted, and one that failed is
+// reported as an error while the record retries it later. Resolves
+// { complete } so a delete still waiting on the server is known.
 export async function deleteBoard(id, storage = globalThis.window?.mobius?.storage) {
-  await storage.set(cleanupPath(id), { boardId: id, requestedAt: new Date().toISOString() })
-  await storage.remove(boardPath(id))
+  const { durability } = await saveRecord(id, storage, { deleteBoard: true })
+  if (durability !== 'synced') return { complete: false }
+  const removal = await storage.remove(boardPath(id))
+  const board = removal?.queued ? null : await readServer(storage, boardPath(id))
+  if (!board) return { complete: false }
+  if (board.exists) {
+    await saveRecord(id, storage) // shows the board again
+    throw new Error('The board could not be deleted, so everything kept about it stays.')
+  }
   return { complete: await cleanUpBoard(id, storage) }
 }
 
-let resuming = null
-
-// Finish every cleanup a deleted board still owes. One pass runs at a time.
-export function resumeBoardCleanups(storage = globalThis.window?.mobius?.storage) {
-  if (!storage) return Promise.resolve()
-  resuming ??= (async () => {
-    const listing = await listPrefix(storage, CLEANUP_PREFIX)
-    let failure
-    for (const item of Array.isArray(listing?.entries) ? listing.entries : []) {
-      let id
-      try { id = decodeURIComponent(item.name.replace(/\.json$/u, '')) } catch { continue }
-      // The record is written just before the board is removed. A board that
-      // is still here was never deleted, so its data stays.
-      try {
-        if (await storage.get(boardPath(id)) != null) continue
-        await cleanUpBoard(id, storage)
-      } catch (error) {
-        failure ??= error
-      }
+async function resumeOwedCleanups(storage) {
+  // A record that lands while the records are listed would be missing from the
+  // list. A removal settles only after every change queued before it was sent.
+  const unsent = await storage.pendingCount() > 0
+  if (unsent) await storage.remove(`${CLEANUP_PREFIX}none`)
+  const listing = typeof storage.listWithStatus === 'function'
+    ? await storage.listWithStatus(CLEANUP_PREFIX, { includeContent: true })
+    : { entries: await storage.list(CLEANUP_PREFIX) }
+  let failure
+  for (const item of listing.entries || []) {
+    let id
+    try { id = decodeURIComponent(item.name.replace(/\.json$/u, '')) } catch { continue }
+    try {
+      const board = await readServer(storage, boardPath(id))
+      if (!board) continue
+      if (!board.exists) { await cleanUpBoard(id, storage); continue }
+      // A record from a cached listing may be long retired, and its board since
+      // created again, so ask the server before deleting a board.
+      const record = listing.source === 'server' ? item.content : (await readServer(storage, cleanupPath(id)))?.value
+      if (record?.deleteBoard) await deleteBoard(id, storage)
+    } catch (error) {
+      failure ??= error
     }
-    if (failure) throw failure
-  })().finally(() => { resuming = null })
-  return resuming
+  }
+  if (failure) throw failure
+  return unsent || listing.entries?.length > 0
+}
+
+let lastPass = Promise.resolve()
+let nextPass = null
+
+// Finish every cleanup a deleted board still owes. Resolves whether there was
+// any, so a boards list read before it may be out of date. One pass runs at a
+// time. A call during a pass gets one fresh pass after it, shared with other
+// such calls: the running pass may have read its list before a reconnect.
+export function resumeBoardCleanups(storage = globalThis.window?.mobius?.storage) {
+  if (!storage) return Promise.resolve(false)
+  nextPass ??= lastPass.then(() => {
+    nextPass = null
+    return resumeOwedCleanups(storage)
+  })
+  lastPass = nextPass.catch(() => {})
+  return nextPass
 }
