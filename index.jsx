@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { CSS } from './theme.js'
 import { listBoards, listBoardsWithStatus, includeSharedBoards, createBoard, loadUi, migrateLegacy, saveLastBoardId, seedFirstBoard } from './storage.js'
-import { deleteBoard } from './boardDeletion.js'
+import { deleteBoard, resumeBoardCleanups } from './boardDeletion.js'
 import { stopCapacityAlerts, watchCapacityAlertConflicts } from './capacityAlerts.js'
 import { configureSync, recoverMemberships, loadShareMap, listInvitations, acceptInvitation, joinWithInvite, declineInvitation, leaveBoard, deleteSharedObject, removeShareEntry } from './sync.js'
 import { sharingFromBoards } from './publication.js'
@@ -26,6 +26,17 @@ async function readBoardDirectory() {
   const [listing, loadedMap] = await Promise.all([listBoardsWithStatus(), loadShareMap()])
   const map = sharingFromBoards(listing.boards, loadedMap)
   return { listing, map, boards: includeSharedBoards(listing.boards, map) }
+}
+
+// Finish what a board deleted before a reload, a closed frame or while
+// offline still owes; its tile is gone, so nothing else would retry it. That
+// can also bring a board back, when the server refuses its delete.
+async function resumeCleanups(refresh) {
+  const owed = await resumeBoardCleanups().catch(e => {
+    window.mobius?.signal?.('error', { message: String(e?.message || e), source: 'delete-board' })
+    return true
+  })
+  if (owed) refresh()
 }
 
 function useAppVisible() {
@@ -122,6 +133,7 @@ export default function App({ appId, token }) {
       window.mobius?.signal?.('error', {source:'membership-recovery',message:String(error?.message || error)})
       return null
     })
+    resumeCleanups(refresh)
     ;(async () => {
       try {
         await migrateLegacy()
@@ -188,7 +200,7 @@ export default function App({ appId, token }) {
     let wasOnline = window.mobius?.online !== false
     const updateOnlineStatus = (next) => {
       setOnline(next)
-      if (next && !wasOnline) refresh()
+      if (next && !wasOnline) { refresh(); resumeCleanups(refresh) }
       wasOnline = next
     }
     const unsubscribeOnline = typeof window.mobius?.onOnlineChange === 'function'

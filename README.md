@@ -48,6 +48,10 @@ A clean, mobile-first kanban board for Möbius.
   unattached and counts toward the board's file space until the board is deleted. Deleting a board deletes everything kept about it:
   its files and activity, edits still queued for it or kept for recovery,
   noticed assignment changes, capacity alerts and per-board view choices.
+  Those go only after the server confirms the board is gone, and whatever is
+  still owed is finished the next time Kanban opens or reconnects. A board
+  deleted offline is hidden at once and deleted when Kanban is next online; if
+  the server refuses, it comes back with everything in it.
 - Long notes and activity on shared boards are stored beside the board on its
   host, so the board document stays small; edits to the same notes are
   version-checked instead of silently overwritten.

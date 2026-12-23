@@ -145,7 +145,7 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
   async function list() {
     const [entries, shared] = await Promise.all([storage.list('boards/'), sharingMap()])
     const ids = new Set([...entries.filter(item => item.name.endsWith('.json')).map(item => item.name.slice(0, -5)), ...Object.keys(shared)])
-    return Promise.all([...ids].map(async id => {
+    async function describeBoard(id) {
       try {
         const state = await read(id)
         return { id, title: state.doc.title, authority: state.authority,
@@ -155,7 +155,22 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
         // explicitly without inventing columns or reading its stale cache.
         return { id, status: 'unavailable', error: String(error?.message || error) }
       }
-    }))
+    }
+    // A read can load an entire board or contact a remote host. Bound
+    // the number in flight while retaining directory order. Each worker takes
+    // the next board itself, so one slow read holds up only its own slot.
+    const ordered = [...ids]
+    const rows = new Array(ordered.length)
+    const maxReads = 6
+    let next = 0
+    async function describeRemaining() {
+      while (next < ordered.length) {
+        const index = next++
+        rows[index] = await describeBoard(ordered[index])
+      }
+    }
+    await Promise.all(Array.from({ length: maxReads }, describeRemaining))
+    return rows
   }
 
   // An uploaded file that its card edit can never attach (the card is gone,
@@ -439,7 +454,8 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     if (!COMMENT_ID.test(String(id))) throw boardError('Comment id is invalid.', 'invalid-comment')
     const body = String(text ?? '').trim()
     if (!body) throw boardError('A comment must have text.', 'invalid-comment')
-    if (body.length > MAX_COMMENT_CHARS) {
+    // Match the host's character limit, not the number of UTF-16 code units.
+    if ([...body].length > MAX_COMMENT_CHARS) {
       throw boardError(`A comment can be at most ${MAX_COMMENT_CHARS.toLocaleString()} characters.`, 'comment-too-long')
     }
     const entry = await authority(boardId)

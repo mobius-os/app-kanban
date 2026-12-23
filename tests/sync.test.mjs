@@ -115,6 +115,7 @@ test('accepting an invitation durably saves both the board and membership', asyn
     async durableWrite(path, value, options = {}) {
       writes.push({ path, value: structuredClone(value), options })
     },
+    async remove() {},
     async getWithVersion() { return { value: null, version: null } },
   } } }
   globalThis.fetch = async (url, options) => {
@@ -145,6 +146,7 @@ test('joining with an invite sends the capability string and sets up the local b
     async durableWrite(path, value, options = {}) {
       writes.push({ path, value: structuredClone(value), options })
     },
+    async remove() {},
     async getWithVersion() { return { value: null, version: null } },
   } } }
   globalThis.fetch = async (url, options) => {

@@ -217,6 +217,10 @@ export function updateAssignmentLog(boardId, observe) {
 
 export const boardPath = id => `boards/${id}.json`
 
+// Records of deleted boards whose cleanup is owed (boardDeletion.js).
+export const CLEANUP_PREFIX = 'board-cleanups/'
+export const cleanupPath = id => `${CLEANUP_PREFIX}${encodeURIComponent(String(id))}.json`
+
 async function boardsFromEntries(entries, s) {
   const boards = []
   for (const e of entries || []) {
@@ -251,18 +255,21 @@ async function boardsFromEntries(entries, s) {
 export async function listBoardsWithStatus() {
   const s = store()
   if (!s) return { boards: [], complete: false, source: 'unavailable' }
-  const listing = typeof s.listWithStatus === 'function'
-    ? await s.listWithStatus('boards/', { includeContent: true })
-    : await (async () => {
-        const entries = await s.list('boards/', { includeContent: true })
-        return {
-          entries,
-          complete: entries !== null && window.mobius?.online !== false,
-          source: window.mobius?.online === false ? 'legacy-cache' : 'legacy-server',
-        }
-      })()
+  const list = async prefix => {
+    if (typeof s.listWithStatus === 'function') return s.listWithStatus(prefix, { includeContent: true })
+    const entries = await s.list(prefix, { includeContent: true })
+    return {
+      entries,
+      complete: entries !== null && window.mobius?.online !== false,
+      source: window.mobius?.online === false ? 'legacy-cache' : 'legacy-server',
+    }
+  }
+  const [listing, cleanups] = await Promise.all([list('boards/'), list(CLEANUP_PREFIX)])
+  // A board whose delete still waits for the server is already gone for its owner.
+  const deleting = new Set((cleanups?.entries || []).filter(item => item.content?.deleteBoard).map(item => item.content.boardId))
+  const boards = await boardsFromEntries(listing?.entries, s)
   return {
-    boards: await boardsFromEntries(listing?.entries, s),
+    boards: boards.filter(board => !deleting.has(board.id)),
     complete: listing?.complete === true,
     source: listing?.source || 'unknown',
   }

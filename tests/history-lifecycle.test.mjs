@@ -270,8 +270,10 @@ test('deleting a board deletes everything kept about it, and nothing about other
       return Object.keys(files).filter(path => path.startsWith(prefix))
         .map(path => ({ name: path.slice(prefix.length), ...(options.includeContent ? { content: files[path] } : {}) }))
     },
+    async listWithStatus(prefix) { return { entries: await storage.list(prefix), complete: true, source: 'server' } },
+    async pendingCount() { return 0 },
     async getWithVersion(path) { return { value: structuredClone(files[path] ?? null), version: files[path] ? 'v' : null } },
-    async durableWrite(path, value) { files[path] = structuredClone(value) },
+    async durableWrite(path, value) { files[path] = structuredClone(value); return { durability: 'synced' } },
   }
   for (const id of ['b', 'keep']) {
     files[boardPath(id)] = {}
@@ -302,7 +304,7 @@ test('a cleanup that fails is reported after the board itself is gone', async ()
     async remove(path) { if (path.startsWith('activity/')) throw new Error('offline'); delete files[path] },
     async list(prefix) { return Object.keys(files).filter(path => path.startsWith(prefix)).map(path => ({ name: path.slice(prefix.length) })) },
     async getWithVersion() { return { value: null, version: null } },
-    async durableWrite() {},
+    async durableWrite() { return { durability: 'synced' } },
   }
   await assert.rejects(deleteBoard('b', storage), /some of what was kept about it could not be/u)
   assert.equal(files[boardPath('b')], undefined)
