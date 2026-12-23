@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { deleteBoard, resumeBoardCleanups } from '../boardDeletion.js'
 import { activityPath } from '../activity.js'
 import { assignmentLogPath, boardPath, listBoards } from '../storage.js'
+import { acceptInvitation, configureSync, leaveBoard, recoverMemberships } from '../sync.js'
 import { createDevice, createServer } from './storage-runtime.mjs'
 
 const board = boardPath('b')
@@ -24,7 +25,7 @@ async function shownBoards(storage) {
   globalThis.window = { ...globalThis.window, mobius: { storage } }
   return (await listBoards()).map(item => item.id)
 }
-afterEach(() => { if (globalThis.window) delete globalThis.window.mobius })
+afterEach(() => { if (globalThis.window) delete globalThis.window.mobius; delete globalThis.fetch })
 
 // Holds the next matching request back until the returned `release` is called.
 function hold(server, method, path) {
@@ -321,4 +322,64 @@ test('a retired record in this device’s last copy cannot delete a new board', 
   server.unreadable.add('board-cleanups/')
   await resumeBoardCleanups(storage)
   assert.deepEqual(leftAbout(server), [`${history}new.json`, board])
+})
+
+// Leaves the shared board `b`, with `failing` answering 503 so that its delete
+// stays unfinished, then lets the server recover.
+const membership = { id: 'b', transport: 'kanban/1', host: 'peer.example', role: 'editor', label: 'B' }
+const unsentEdit = 'pending-board-ops/b/edit.json'
+async function leaveWithFailure(failing) {
+  configureSync('fixture', 1)
+  const server = boardWithHistory([], { 'shared.json': { byBoard: { b: { ...membership, oid: 'b' } } } })
+  const storage = createDevice(server)
+  globalThis.window = { ...globalThis.window, mobius: { storage, signal() {} } }
+  globalThis.fetch = async url => Response.json(url.endsWith('/boards') ? { joined: [membership] }
+    : { membership, version: 1, doc: boardDoc('B') })
+  server.refused.set(failing, 503)
+  await leaveBoard('b', membership)
+  assert.deepEqual(await deleteBoard('b', storage), { complete: false })
+  server.refused.clear()
+  await storage.drain()
+  return { server, storage }
+}
+
+for (const failing of [record, board]) {
+  test(`a shared board joined again after ${failing} failed to save is shown and keeps its unsent edits`, async () => {
+    const { server, storage } = await leaveWithFailure(failing)
+    await acceptInvitation(membership)
+    assert.deepEqual((await shownBoards(storage)).sort(), ['b', 'keep'])
+    await storage.durableWrite(unsentEdit, {})
+    await resumeBoardCleanups(storage)
+    assert.deepEqual(leftAbout(server), [board, unsentEdit].sort())
+  })
+}
+
+test('a join restored at startup cancels the unfinished delete of its board', async () => {
+  const { server, storage } = await leaveWithFailure(record)
+  await recoverMemberships(storage)
+  await storage.durableWrite(unsentEdit, {})
+  await resumeBoardCleanups(storage)
+  assert.deepEqual(leftAbout(server), [board, unsentEdit].sort())
+  assert.deepEqual((await shownBoards(storage)).sort(), ['b', 'keep'])
+})
+
+test('a join whose membership is still unsent keeps its board', async () => {
+  const { server, storage } = await leaveWithFailure(record)
+  server.refused.set('shared.json', 503)
+  await recoverMemberships(storage)
+  await resumeBoardCleanups(storage)
+  assert.deepEqual(leftAbout(server), [record, board])
+})
+
+test('a leave that is still unsent does not cancel the delete that follows it', async () => {
+  const { server, storage } = await leaveWithFailure(record)
+  await recoverMemberships(storage)
+  server.refused.set('shared.json', 503)
+  await leaveBoard('b', membership)
+  await resumeBoardCleanups(storage)
+  assert.deepEqual(leftAbout(server), [record, board])
+
+  server.refused.clear()
+  await resumeBoardCleanups(storage)
+  assert.deepEqual(leftAbout(server), [])
 })

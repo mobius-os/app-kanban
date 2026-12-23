@@ -219,6 +219,7 @@ export const boardPath = id => `boards/${id}.json`
 
 // Records of deleted boards whose cleanup is owed (boardDeletion.js).
 export const CLEANUP_PREFIX = 'board-cleanups/'
+export const cleanupPath = id => `${CLEANUP_PREFIX}${encodeURIComponent(String(id))}.json`
 
 async function boardsFromEntries(entries, s) {
   const boards = []

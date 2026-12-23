@@ -5,7 +5,7 @@
 // board's own records live on its host, which deletes them
 // (collaboration/service.py). Keep this list in step with every per-board
 // path the app writes.
-import { boardPath, assignmentLogPath, CLEANUP_PREFIX, forgetBoardViews } from './storage.js'
+import { boardPath, assignmentLogPath, CLEANUP_PREFIX, cleanupPath, forgetBoardViews } from './storage.js'
 import { activityPrefix } from './activity.js'
 import { commentsPrefix } from './comments.js'
 import { attachmentPrefix } from './attachments.js'
@@ -20,8 +20,7 @@ export const boardDataPrefixes = boardId => [activityPrefix(boardId), commentsPr
 // and stays hidden (storage.js listBoardsWithStatus). That delete is sent only
 // once the server holds the record: a record still in the outbox can be refused
 // after the board is gone. Kanban resumes owed cleanups when it opens or
-// reconnects.
-const cleanupPath = id => `${CLEANUP_PREFIX}${encodeURIComponent(String(id))}.json`
+// reconnects. Joining the board again cancels its cleanup.
 const saveRecord = (id, storage, step = {}) => storage.durableWrite(cleanupPath(id), { boardId: id, ...step })
 
 // What the server holds at `path`, or null when it did not say (offline, or an
@@ -104,6 +103,17 @@ export async function deleteBoard(id, storage = globalThis.window?.mobius?.stora
   return { complete: await cleanUpBoard(id, storage) }
 }
 
+// Deleting a shared board starts by leaving it, so a membership found later means
+// it was joined again: its local copy and unsent edits are in use. Null when
+// unknown, or while a join or leave is still unsent, which only this device's
+// own copy shows.
+async function isJoined(id, storage) {
+  const [server, local] = await Promise.all([readServer(storage, 'shared.json'), storage.get('shared.json')])
+  if (!server) return null
+  const [saved, shown] = [server.value, local].map(map => Boolean(map?.byBoard?.[id]))
+  return saved === shown ? saved : null
+}
+
 async function resumeOwedCleanups(storage) {
   // A record that lands while the records are listed would be missing from the
   // list. A removal settles only after every change queued before it was sent.
@@ -117,8 +127,9 @@ async function resumeOwedCleanups(storage) {
     let id
     try { id = decodeURIComponent(item.name.replace(/\.json$/u, '')) } catch { continue }
     try {
-      const board = await readServer(storage, boardPath(id))
-      if (!board) continue
+      const [board, joined] = await Promise.all([readServer(storage, boardPath(id)), isJoined(id, storage)])
+      if (!board || joined === null) continue
+      if (joined) { await storage.remove(cleanupPath(id)); continue }
       if (!board.exists) { await cleanUpBoard(id, storage); continue }
       // A record from a cached listing may be long retired, and its board since
       // created again, so ask the server before deleting a board.
