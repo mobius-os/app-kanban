@@ -96,7 +96,7 @@ export function useBoardDocument({ boardId, share, online, setSyncNote, setMembe
 
   return {
     board, setBoard, boardRef, shareRef, onlineRef, writeChain, pendingEntriesRef, confirmedSharedRef,
-    availability, setLoadAttempt, queuedCount, recoveredCount, recoveryButton,
+    availability, availabilityRef, setLoadAttempt, queuedCount, recoveredCount, recoveryButton,
     myMentions, setMyMentions, sharedLimits, mutate, queueOperation,
   }
 }

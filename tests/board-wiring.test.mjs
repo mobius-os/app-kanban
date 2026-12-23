@@ -23,4 +23,7 @@ test('the board document writes edits and polls the shared board', () => {
   assert.match(document, /useBoardWrites\(\{/)
   assert.match(document, /useSharedBoardPoll\(\{/)
   assert.match(readSource('ui/Board.jsx'), /noteActivity: details\.noteActivity/)
+  // The capacity check stops at once when access is lost, so the ref goes first.
+  assert.match(document, /availabilityRef\.current = next\s+setAvailability\(next\)/)
+  assert.match(readSource('ui/Board.jsx'), /useCapacityWarning\(\{[^}]*availability, availabilityRef \}/)
 })

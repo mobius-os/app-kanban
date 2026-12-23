@@ -12,7 +12,7 @@ import { assignmentLogPath, boardPath } from '../storage.js'
 import { deleteBoard } from '../boardDeletion.js'
 import { attachmentPath } from '../attachments.js'
 import { enqueuePendingBoardOp, readPendingBoardOps } from '../pendingOps.js'
-import { CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
+import { capacityAlertsPath, OLD_CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
 import { asOlderHost } from './older-host.mjs'
 import { readSource } from './ui-source.mjs'
 
@@ -272,27 +272,30 @@ test('deleting a board deletes everything kept about it, and nothing about other
       return Object.keys(files).filter(path => path.startsWith(prefix))
         .map(path => ({ name: path.slice(prefix.length), ...(options.includeContent ? { content: files[path] } : {}) }))
     },
+    async listWithStatus(prefix) { return { entries: await storage.list(prefix), complete: true, source: 'server' } },
+    async pendingCount() { return 0 },
     async getWithVersion(path) { return { value: structuredClone(files[path] ?? null), version: files[path] ? 'v' : null } },
-    async durableWrite(path, value) { files[path] = structuredClone(value) },
+    async durableWrite(path, value) { files[path] = structuredClone(value); return { durability: 'synced' } },
   }
   for (const id of ['b', 'keep']) {
     files[boardPath(id)] = {}
     files[activityPath(id, 'c1')] = {}
     files[attachmentPath(id, 'f1', 'image/png')] = 'blob'
     files[assignmentLogPath(id)] = {}
+    files[capacityAlertsPath(id)] = {}
     await enqueuePendingBoardOp(id, { type: 'rename-board', title: 'Queued card text' }, storage)
     files[`recovered-board-ops/${id}/r1.json`] = { id: 'r1', op: {} }
     files[`recovery-acknowledgements/${id}/r1.json`] = { id: 'r1' }
   }
-  files[CAPACITY_ALERTS_PATH] = { b: { board: true }, keep: { files: true } }
+  files[OLD_CAPACITY_ALERTS_PATH] = { b: { board: true }, keep: { files: true } }
   files['ui.json'] = { lastBoardId: 'b', boardViews: { b: 'mine', keep: 'all' }, collapsedLists: { b: ['x'] },
     openedLists: { b: [], keep: ['y'] }, seenCards: { b: {}, keep: {} } }
 
   await deleteBoard('b', storage)
   assert.deepEqual(Object.keys(files).filter(path => path.includes('/b/') || path.includes('/b.json') || path.endsWith('/b')), [])
   assert.equal((await readPendingBoardOps('keep', storage)).length, 1)
-  assert.ok(files[attachmentPath('keep', 'f1', 'image/png')] && files[activityPath('keep', 'c1')] && files[assignmentLogPath('keep')])
-  assert.deepEqual(files[CAPACITY_ALERTS_PATH], { keep: { files: true } })
+  assert.ok(files[attachmentPath('keep', 'f1', 'image/png')] && files[activityPath('keep', 'c1')] && files[assignmentLogPath('keep')] && files[capacityAlertsPath('keep')])
+  assert.deepEqual(files[OLD_CAPACITY_ALERTS_PATH], { keep: { files: true } })
   assert.deepEqual(files['ui.json'], { lastBoardId: null, boardViews: { keep: 'all' }, collapsedLists: {},
     openedLists: { keep: ['y'] }, seenCards: { keep: {} } })
 })
@@ -304,7 +307,7 @@ test('a cleanup that fails is reported after the board itself is gone', async ()
     async remove(path) { if (path.startsWith('activity/')) throw new Error('offline'); delete files[path] },
     async list(prefix) { return Object.keys(files).filter(path => path.startsWith(prefix)).map(path => ({ name: path.slice(prefix.length) })) },
     async getWithVersion() { return { value: null, version: null } },
-    async durableWrite() {},
+    async durableWrite() { return { durability: 'synced' } },
   }
   await assert.rejects(deleteBoard('b', storage), /some of what was kept about it could not be/u)
   assert.equal(files[boardPath('b')], undefined)

@@ -66,7 +66,7 @@ export default memo(function Board({
     noteActivity: details.noteActivity, setSavedTick: details.setSavedTick, markSeenRef, dragRef,
   })
   const {
-    board, boardRef, availability, queuedCount, recoveredCount, recoveryButton, myMentions, setMyMentions,
+    board, boardRef, availability, availabilityRef, queuedCount, recoveredCount, recoveryButton, myMentions, setMyMentions,
     sharedLimits, mutate, writeChain, confirmedSharedRef, setLoadAttempt,
   } = sync
   const people = useBoardPeople({ token, share, members })
@@ -87,7 +87,7 @@ export default memo(function Board({
   const access = boardAccess(share, online && availability.kind !== 'terminal')
   const { drag, startDrag, openCard } = useCardDrag({ boardRef, boardScrollRef, dragRef, cardVisible, moveCard: actions.moveCard, showCard: session.showCard })
   const { columnDrag, startColumnDrag } = useColumnDrag({ access, mutate, boardRef, boardScrollRef })
-  const capacity = useCapacityWarning({ boardId, board, share, sharedLimits })
+  const capacity = useCapacityWarning({ boardId, board, share, sharedLimits, availability, availabilityRef })
 
   if (!board) {
     return <BoardSkeleton boards={boards} boardId={boardId} availability={availability} onAllBoards={onAllBoards}
