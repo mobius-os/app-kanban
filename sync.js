@@ -9,7 +9,7 @@
 
 import { PUBLICATION, fencePublication, publicationPending } from './publication.js'
 import { privateBoardComments } from './comments.js'
-import { normalizeBoard, boardPath, getBoard } from './storage.js'
+import { normalizeBoard, boardPath, cleanupPath, getBoard } from './storage.js'
 
 let API = null
 const PROTOCOL = 'kanban/1'
@@ -240,6 +240,8 @@ async function saveJoinedBoard(res) {
     if (!boardId) throw new Error('A different board already uses this local identity; your saved board was not replaced.')
   })
   try {
+    // An unfinished delete from before this join would keep the board hidden.
+    await store().remove(cleanupPath(boardId))
     await store().durableWrite(boardPath(boardId), doc)
   } catch (error) {
     // Membership is already durable; discovery includes that pointer and the
