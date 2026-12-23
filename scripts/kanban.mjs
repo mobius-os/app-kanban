@@ -5,7 +5,7 @@ import { configureSync, recoverMemberships } from '../sync.js'
 import { createBoard, uid } from '../storage.js'
 import { isIsoDate } from '../domain.js'
 import { cardPullUrls, hasCardCompletion } from '../operations.js'
-import { pullMatchesCard } from '../prMatching.js'
+import { parsePullRequestUrl, pullMatchesCard } from '../prMatching.js'
 
 const base = process.env.API_BASE_URL
 const token = process.env.AGENT_TOKEN
@@ -137,7 +137,9 @@ async function completeMatchingCard(data) {
     cardId: match.card.id, card: saved.doc.cards[match.card.id] }
 }
 // Finish the search before changing any card. GitHub may return partial
-// results with HTTP 200, or the result set may move between pages.
+// results with HTTP 200, or the result set may move between pages. A row that
+// matching or linking cannot use must fail here too, not after earlier rows
+// were linked. A pull request without a description has a null body.
 async function openPulls(ownerLogin) {
   const pageSize = 50
   const query = encodeURIComponent(`is:pr is:open author:${ownerLogin}`)
@@ -151,13 +153,16 @@ async function openPulls(ownerLogin) {
     if (page === 1) total = result?.total_count
     // The search API only exposes the first 1,000 matches.
     if (total > 1000) throw new Error('Too many open pull requests for a complete GitHub search. No cards were changed.')
-    if (!Number.isInteger(total) || total < 0 || result?.total_count !== total || result.incomplete_results
+    if (!Number.isInteger(total) || total < 0 || result?.total_count !== total || result.incomplete_results !== false
       || !Array.isArray(result.items) || result.items.length !== Math.min(pageSize, total - pulls.size)) {
       throw incomplete
     }
-    for (const pull of result.items) {
-      if (!pull?.html_url || typeof pull.title !== 'string' || pulls.has(pull.html_url)) throw incomplete
-      const { html_url, title, body, repository_url } = pull
+    for (const row of result.items) {
+      const { html_url, title, body, repository_url } = row ?? {}
+      if ([html_url, title, body ?? '', repository_url].some(value => typeof value !== 'string')
+        || html_url !== html_url.trim() || !parsePullRequestUrl(html_url) || pulls.has(html_url)) {
+        throw incomplete
+      }
       pulls.set(html_url, { html_url, title, body, repository_url })
     }
     if (pulls.size === total) return [...pulls.values()]

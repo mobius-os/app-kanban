@@ -12,8 +12,10 @@ test('CLI writes private and shared boards through their authority using JSON an
   const activityWrites = {}
   const pull = number => ({
     title: 'Fixture card', html_url: `https://github.com/mobius-os/app-kanban/pull/${number}`,
+    body: null, repository_url: 'https://api.github.com/repos/mobius-os/app-kanban',
   })
-  const ordinarySearch = () => ({ total_count: 2, items: [pull(1), pull(2)] })
+  const results = (total_count, items) => ({ total_count, incomplete_results: false, items })
+  const ordinarySearch = () => results(2, [pull(1), pull(2)])
   let search = ordinarySearch
   const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json')
@@ -42,7 +44,9 @@ test('CLI writes private and shared boards through their authority using JSON an
     if (req.url === '/api/github/api/user') return send({ login: 'alice' })
     if (req.url.startsWith('/api/github/api/search/issues?')) {
       const query = new URL(req.url, 'http://localhost').searchParams
-      return send(search(Number(query.get('page') || 1)))
+      const found = search(Number(query.get('page') || 1))
+      if (!found) res.writeHead(502)
+      return send(found || {})
     }
     if (req.url === '/api/apps/') return send([{ id: 1, slug: 'kanban' }])
     if (req.url.startsWith('/api/storage/apps-list/1/boards/')) return send({entries:[{name:'b.json',path:'boards/b.json'}],next_cursor:null})
@@ -115,23 +119,36 @@ test('CLI writes private and shared boards through their authority using JSON an
 
     local.cards.stable.assignee = 'Me'
     const firstPage = Array.from({ length: 50 }, (_, i) => ({ ...pull(i + 1), title: 'Unrelated' }))
-    await t.test('sync finds a unique match beyond the first fifty results', async () => {
-      search = page => ({ total_count: 51, items: page === 1 ? firstPage : [pull(51)] })
-      const plan = await run('sync-open-prs', undefined, '--dry-run')
-      assert.deepEqual(plan.matched.map(row => row.pr), [pull(51).html_url])
-      assert.equal(plan.skipped.length, 50)
-    })
-    await t.test('a timed-out search does not produce a partial plan', async () => {
-      search = () => ({ ...ordinarySearch(), incomplete_results: true })
-      await assert.rejects(run('sync-open-prs', undefined, '--dry-run'), /incomplete/i)
-      assert.equal(cacheWrites, 1)
-    })
+    const secondPage = results(51, [pull(51)])
+    const secondPageRow = fields => results(51, [{ ...pull(51), ...fields }])
+    const unlinked = structuredClone(local)
+    for (const [failure, page2] of Object.entries({
+      'is refused by GitHub': null,
+      'timed out': { ...secondPage, incomplete_results: true },
+      'does not say whether it is complete': { total_count: 51, items: [pull(51)] },
+      'has a row that is not an object': results(51, [null]),
+      'has a numeric address': secondPageRow({ html_url: 51 }),
+      'has a padded address': secondPageRow({ html_url: ` ${pull(51).html_url}` }),
+      'has an address that is not a pull request': secondPageRow({ html_url: 'https://github.com/mobius-os/app-kanban/issues/51' }),
+      'has no title': secondPageRow({ title: undefined }),
+      'has a malformed description': secondPageRow({ body: { toString: null } }),
+      'has no repository': secondPageRow({ repository_url: undefined }),
+    })) {
+      await t.test(`a first-page match is not linked when the second page ${failure}`, async () => {
+        local = structuredClone(unlinked)
+        const writesBefore = cacheWrites
+        search = page => (page === 1 ? results(51, [pull(1), ...firstPage.slice(1)]) : page2)
+        await assert.rejects(run('sync-open-prs'), page2 ? /incomplete github search/i : /could not fetch open pull requests/i)
+        assert.equal(cacheWrites, writesBefore)
+        assert.deepEqual(local, unlinked)
+      })
+    }
     await t.test('a repeated page cannot silently stand in for missing pull requests', async () => {
-      search = () => ({ total_count: 100, items: firstPage })
+      search = () => results(100, firstPage)
       await assert.rejects(run('sync-open-prs', undefined, '--dry-run'), /incomplete/i)
     })
     await t.test('sync refuses searches beyond the result limit before making changes', async () => {
-      search = () => ({ total_count: 1001, items: firstPage })
+      search = () => results(1001, firstPage)
       await assert.rejects(run('sync-open-prs'), /too many open pull requests/i)
       assert.equal(cacheWrites, 1)
     })
@@ -148,6 +165,24 @@ test('CLI writes private and shared boards through their authority using JSON an
     assert.equal(local.cards.stable.pullRequestUrls.length, 2, 'retry does not duplicate links')
     assert.deepEqual(retried.skipped.map(item => item.reason), ['already linked', 'already linked'],
       'a PR already linked to a card is never matched again')
+
+    await t.test('sync links a match beyond the first fifty results once', async () => {
+      search = page => (page === 1 ? results(51, firstPage) : secondPage)
+      const writesBefore = cacheWrites
+      const plan = await run('sync-open-prs', undefined, '--dry-run')
+      assert.deepEqual(plan.matched.map(row => row.pr), [pull(51).html_url])
+      assert.equal(plan.skipped.length, 50)
+      assert.equal(cacheWrites, writesBefore)
+      assert.deepEqual((await run('sync-open-prs')).matched, plan.matched)
+      const linked = [1, 2, 51].map(number => pull(number).html_url)
+      assert.deepEqual(local.cards.stable.pullRequestUrls, linked)
+      const again = await run('sync-open-prs')
+      assert.deepEqual(again.matched, [])
+      assert.deepEqual(again.skipped.at(-1), { pr: pull(51).html_url, title: 'Fixture card', reason: 'already linked' })
+      assert.deepEqual(local.cards.stable.pullRequestUrls, linked)
+      assert.equal(cacheWrites, writesBefore + 1)
+    })
+    search = ordinarySearch
 
     local.cards.stable.checklist = [{ id: 'check-1', text: 'Review', done: false }]
     await run('set-checklist-item', { cardId: 'stable', itemId: 'check-1', done: true })
