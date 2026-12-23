@@ -4,7 +4,17 @@
 // board dropped back below that share and filled up a second time. Each
 // member's Kanban tells its own owner.
 
-export const CAPACITY_ALERTS_PATH = 'capacity-alerts.json'
+import { updateDocument } from './storage.js'
+
+// Which warnings were sent, one file per board, so boards never overwrite each
+// other. Two devices writing one board's file at once can lose a flag, which
+// costs one repeated push.
+export const capacityAlertsPath = id => `capacity-alerts/${id}.json`
+
+// Older versions kept every board's flags in this one file. It still answers
+// for a board that has no file of its own yet, and only ever shrinks: a board's
+// entry goes when the board is deleted or joined again.
+export const OLD_CAPACITY_ALERTS_PATH = 'capacity-alerts.json'
 
 const KINDS = ['board', 'files']
 
@@ -27,150 +37,57 @@ export function capacityAlertMessage(kind, boardTitle, capacity) {
     }
 }
 
-// The alert log is one document for every board. Each board's looks run in
-// order, so a second look sees the first one's result, while edits to the log
-// are serialized separately: deleting one board never waits on another
-// board's notification.
-const chains = new Map()
-function inOrder(key, task) {
-  const run = (chains.get(key) || Promise.resolve()).then(task)
-  const tail = run.catch(() => {})
-  chains.set(key, tail)
-  tail.then(() => { if (chains.get(key) === tail) chains.delete(key) })
-  return run
-}
-const LOG = 'log'
-const boardTurn = boardId => `board:${boardId}`
-
-// Deleting or leaving a board stops the looks already asked for it: one that
-// has not sent yet stays silent, and none records a flag afterwards.
-const stops = new Map()
-export function stopCapacityAlerts(boardId) {
-  stops.set(boardId, (stops.get(boardId) || 0) + 1)
+// What is saved at `path`, with this device's own unsent change on top (which
+// a versioned read leaves out). Rejects when the server could not be asked: a
+// plain read would answer null then, as if nothing had ever been saved.
+async function readSaved(storage, path) {
+  const { offline } = await storage.getWithVersion(path)
+  if (offline) throw new Error(`${path} cannot be read while offline.`)
+  return storage.get(path)
 }
 
-// Edits this app made to the log that the server has not confirmed. A write
-// that only queued is not on the server, so the next fresh read would miss it:
-// apply these on top of every read, and rewrite them with every save until one
-// is confirmed. By board: `forget` removes its entry, then `flags` are set.
-const unconfirmed = new Map()
-const EDITS = 'kanban-capacity-alerts'
-const INSTANCE = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
-
-function mergeEdit(edits, { boardId, forget, flags }) {
-  const previous = edits.get(boardId)
-  edits.set(boardId, forget ? { forget: true } : { forget: previous?.forget, flags: { ...previous?.flags, ...flags } })
-}
-
-function withEdits(saved, edits) {
-  let next = saved || {}
-  for (const [boardId, { forget, flags }] of edits) {
-    if (forget && Object.hasOwn(next, boardId)) {
-      const { [boardId]: _, ...rest } = next
-      next = rest
-    }
-    if (flags) next = { ...next, [boardId]: { board: false, files: false, ...next[boardId], ...flags } }
-  }
-  return next
-}
-
-function versioned(storage) {
-  return typeof storage.getWithVersion === 'function' && typeof storage.durableWrite === 'function'
-}
-
-async function readAlerts(storage) {
-  const saved = versioned(storage)
-    ? (await storage.getWithVersion(CAPACITY_ALERTS_PATH)).value
-    : await storage.get(CAPACITY_ALERTS_PATH)
-  return withEdits(saved, unconfirmed)
-}
-
-// Write every unconfirmed edit onto the server's current copy under
-// compare-and-swap, so other boards' entries and other devices' edits survive.
-// Only the log is retried, never a push. The edits travel with the write, so a
-// conflict that arrives after it queued can be replayed
-// (watchCapacityAlertConflicts). Resolves to the write's durability.
-async function saveEdits(storage) {
-  const edits = [...unconfirmed]
-  if (!versioned(storage)) {
-    await storage.set(CAPACITY_ALERTS_PATH, withEdits(await storage.get(CAPACITY_ALERTS_PATH), edits))
-    for (const [boardId, edit] of edits) if (unconfirmed.get(boardId) === edit) unconfirmed.delete(boardId)
-    return 'synced'
-  }
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const { value, version } = await storage.getWithVersion(CAPACITY_ALERTS_PATH)
-    try {
-      const result = await storage.durableWrite(CAPACITY_ALERTS_PATH, withEdits(value, edits), {
-        ...(version ? { ifMatch: version } : { ifNoneMatch: true }),
-        conflictContext: { kind: EDITS, from: INSTANCE, edits: edits.map(([boardId, edit]) => ({ boardId, ...edit })) },
-      })
-      if (result?.durability !== 'synced') return 'queued'
-      for (const [boardId, edit] of edits) if (unconfirmed.get(boardId) === edit) unconfirmed.delete(boardId)
-      return 'synced'
-    } catch (error) {
-      if (error?.code !== 'conflict') throw error
-    }
-  }
-  throw new Error(`Could not save ${CAPACITY_ALERTS_PATH} after repeated conflicts.`)
-}
+// Looks at one board run in order, so a second look sees what the first one
+// recorded. Forgetting a board drops its queue: a look still in it sends and
+// records nothing more, and later looks do not wait for it.
+const queues = new Map()
 
 // `notify` resolves to whether the push was sent; one that failed stays due
-// and is tried again the next time the board is looked at.
-export function alertCapacity({ storage, notify, boardId, boardTitle, capacity }) {
-  const stop = stops.get(boardId)
-  const stopped = () => stops.get(boardId) !== stop
-  return inOrder(boardTurn(boardId), async () => {
-    const previous = (await readAlerts(storage))[boardId] || {}
+// and is tried again the next time the board is looked at. `isCurrent` says
+// whether the viewer still has the board open: a push not sent by then stays
+// due too, but what was already sent or seen is still recorded. Rejects only
+// when the flags could not be read, before sending anything, so the caller can
+// look again.
+export function alertCapacity({ storage, notify, boardId, boardTitle, capacity, isCurrent = () => true }) {
+  const queue = queues.get(boardId) || { tail: Promise.resolve() }
+  queues.set(boardId, queue)
+  const forgotten = () => queues.get(boardId) !== queue
+  const look = queue.tail.then(async () => {
+    const path = capacityAlertsPath(boardId)
+    const previous = await readSaved(storage, path) || (await readSaved(storage, OLD_CAPACITY_ALERTS_PATH))?.[boardId] || {}
     const full = { board: Boolean(capacity.nearlyFull), files: Boolean(capacity.filesNearlyFull) }
     const sent = []
     for (const kind of KINDS) {
-      if (!full[kind] || previous[kind]) continue
-      if (stopped()) return sent
+      if (!full[kind] || previous[kind] || !isCurrent() || forgotten()) continue
       const message = capacityAlertMessage(kind, boardTitle, capacity)
       if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}` })) sent.push(kind)
     }
     const recorded = Object.fromEntries(KINDS.map(kind => [kind, full[kind] && (Boolean(previous[kind]) || sent.includes(kind))]))
-    const flags = Object.fromEntries(KINDS.filter(kind => recorded[kind] !== Boolean(previous[kind])).map(kind => [kind, recorded[kind]]))
-    if (Object.keys(flags).length) await inOrder(LOG, () => {
-      if (stopped()) return
-      mergeEdit(unconfirmed, { boardId, flags })
-      return saveEdits(storage)
-    })
+    if (KINDS.some(kind => recorded[kind] !== Boolean(previous[kind]))) {
+      await updateDocument(path, () => (forgotten() ? undefined : recorded), storage).catch(() => {})
+    }
     return sent
   })
+  queue.tail = look.catch(() => {})
+  return look
 }
 
-export function forgetCapacityAlerts(storage, boardId) {
-  stopCapacityAlerts(boardId)
-  return inOrder(LOG, async () => {
-    if (!unconfirmed.has(boardId) && !Object.hasOwn(await readAlerts(storage), boardId)) return
-    mergeEdit(unconfirmed, { boardId, forget: true })
-    return saveEdits(storage)
-  })
-}
-
-// A queued edit can meet another device's write only after its caller
-// returned. The runtime reports that conflict here (and also one a save is
-// already retrying). This app's own edits are still unconfirmed until a save
-// is confirmed, so saving again replays them; edits refused from an earlier
-// frame are replayed unless a newer edit of the same board is pending. Only
-// the log is written: nothing is sent again.
-export function watchCapacityAlertConflicts(storage, features = globalThis.window?.mobius?.runtimeFeatures) {
-  if (typeof storage?.onConflict !== 'function' || typeof storage.conflictContextItems !== 'function') return () => {}
-  return storage.onConflict(conflict => {
-    // Only an authoritative versioned read is a safe base for the replay;
-    // otherwise the conflict stays preserved for a later frame.
-    if (conflict?.path !== CAPACITY_ALERTS_PATH || features?.authoritativeVersionedReads !== true) return false
-    const items = storage.conflictContextItems(conflict.conflictContext).filter(item => item?.kind === EDITS && Array.isArray(item.edits))
-    if (!items.length) return false
-    const refused = new Map()
-    for (const item of items) if (item.from !== INSTANCE) item.edits.forEach(edit => mergeEdit(refused, edit))
-    return inOrder(LOG, async () => {
-      for (const [boardId, edit] of refused) if (!unconfirmed.has(boardId)) unconfirmed.set(boardId, edit)
-      // A replay that queues carries the same edits, so a further conflict is
-      // reported again; this one is resolved either way.
-      if (unconfirmed.size) await saveEdits(storage)
-      return true
-    }).catch(() => false)
-  })
+// For a board that was deleted, or joined again: nothing was sent about it yet.
+export async function forgetCapacityAlerts(storage, boardId) {
+  queues.delete(boardId)
+  await storage.remove(capacityAlertsPath(boardId))
+  await updateDocument(OLD_CAPACITY_ALERTS_PATH, saved => {
+    if (!saved || !Object.hasOwn(saved, boardId)) return undefined
+    const { [boardId]: _, ...rest } = saved
+    return rest
+  }, storage)
 }

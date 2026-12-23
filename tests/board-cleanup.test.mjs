@@ -4,12 +4,14 @@ import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { deleteBoard, resumeBoardCleanups } from '../boardDeletion.js'
 import { activityPath } from '../activity.js'
+import { capacityAlertsPath } from '../capacityAlerts.js'
 import { assignmentLogPath, boardPath, listBoards } from '../storage.js'
 import { acceptInvitation, configureSync, leaveBoard, recoverMemberships } from '../sync.js'
 import { createDevice, createServer } from './storage-runtime.mjs'
 
 const board = boardPath('b')
 const log = assignmentLogPath('b')
+const alerts = capacityAlertsPath('b')
 const record = 'board-cleanups/b.json'
 const history = 'activity/b/'
 const boardDoc = title => ({ v: 1, title, columns: [], cards: {} })
@@ -293,9 +295,9 @@ test('a board the server refuses to delete keeps everything and stays listed', a
   assert.deepEqual(await shownBoards(storage), ['b', 'keep'])
 })
 
-for (const path of [`${history}1.json`, log]) {
+for (const path of [`${history}1.json`, log, alerts]) {
   test(`a refused removal of ${path} is reported, and the rest still goes`, async () => {
-    const server = boardWithHistory(['1.json', '2.json'], { [log]: {} })
+    const server = boardWithHistory(['1.json', '2.json'], { [log]: {}, [alerts]: {} })
     server.refused.set(path, 403)
     await assert.rejects(deleteBoard('b', createDevice(server)), /some of what was kept about it could not be: 1 file/)
     assert.deepEqual(leftAbout(server), [path, record].sort())
@@ -330,7 +332,7 @@ const membership = { id: 'b', transport: 'kanban/1', host: 'peer.example', role:
 const unsentEdit = 'pending-board-ops/b/edit.json'
 async function leaveWithFailure(failing) {
   configureSync('fixture', 1)
-  const server = boardWithHistory([], { 'shared.json': { byBoard: { b: { ...membership, oid: 'b' } } } })
+  const server = boardWithHistory([], { [alerts]: { board: true, files: false }, 'shared.json': { byBoard: { b: { ...membership, oid: 'b' } } } })
   const storage = createDevice(server)
   globalThis.window = { ...globalThis.window, mobius: { storage, signal() {} } }
   globalThis.fetch = async url => Response.json(url.endsWith('/boards') ? { joined: [membership] }
@@ -368,7 +370,7 @@ test('a join whose membership is still unsent keeps its board', async () => {
   server.refused.set('shared.json', 503)
   await recoverMemberships(storage)
   await resumeBoardCleanups(storage)
-  assert.deepEqual(leftAbout(server), [record, board])
+  assert.deepEqual(leftAbout(server), [record, board, alerts])
 })
 
 test('a leave that is still unsent does not cancel the delete that follows it', async () => {
@@ -377,7 +379,7 @@ test('a leave that is still unsent does not cancel the delete that follows it', 
   server.refused.set('shared.json', 503)
   await leaveBoard('b', membership)
   await resumeBoardCleanups(storage)
-  assert.deepEqual(leftAbout(server), [record, board])
+  assert.deepEqual(leftAbout(server), [record, board, alerts])
 
   server.refused.clear()
   await resumeBoardCleanups(storage)

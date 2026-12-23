@@ -10,7 +10,7 @@ import { activityPrefix } from './activity.js'
 import { commentsPrefix } from './comments.js'
 import { attachmentPrefix } from './attachments.js'
 import { boardQueuePrefixes, forgetLegacyQueue } from './pendingOps.js'
-import { forgetCapacityAlerts } from './capacityAlerts.js'
+import { capacityAlertsPath, forgetCapacityAlerts } from './capacityAlerts.js'
 
 export const boardDataPrefixes = boardId => [activityPrefix(boardId), commentsPrefix(boardId), attachmentPrefix(boardId), ...boardQueuePrefixes(boardId)]
 
@@ -43,13 +43,14 @@ async function readServer(storage, path) {
 // sides of a fresh listing. An older runtime cannot say its listing is fresh.
 async function countFilesLeft(id, storage) {
   if (typeof storage.listWithStatus !== 'function' || await storage.pendingCount() !== 0) return null
-  const [log, ...listings] = await Promise.all([
+  const [log, alerts, ...listings] = await Promise.all([
     readServer(storage, assignmentLogPath(id)),
+    readServer(storage, capacityAlertsPath(id)),
     ...boardDataPrefixes(id).map(prefix => storage.listWithStatus(prefix)),
   ])
-  const answered = log && listings.every(listing => listing.complete === true && listing.source === 'server')
+  const answered = log && alerts && listings.every(listing => listing.complete === true && listing.source === 'server')
   if (!answered || await storage.pendingCount() !== 0) return null
-  return listings.reduce((count, listing) => count + listing.entries.length, log.exists ? 1 : 0)
+  return listings.reduce((count, listing) => count + listing.entries.length, Number(log.exists) + Number(alerts.exists))
 }
 
 // Prefixes run concurrently. Keep one removal in flight per prefix, and finish
@@ -129,7 +130,11 @@ async function resumeOwedCleanups(storage) {
     try {
       const [board, joined] = await Promise.all([readServer(storage, boardPath(id)), isJoined(id, storage)])
       if (!board || joined === null) continue
-      if (joined) { await storage.remove(cleanupPath(id)); continue }
+      if (joined) {
+        await forgetCapacityAlerts(storage, id)
+        await storage.remove(cleanupPath(id))
+        continue
+      }
       if (!board.exists) { await cleanUpBoard(id, storage); continue }
       // A record from a cached listing may be long retired, and its board since
       // created again, so ask the server before deleting a board.
