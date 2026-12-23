@@ -13,7 +13,7 @@ import { assignmentLogPath, boardPath } from '../storage.js'
 import { deleteBoard } from '../boardDeletion.js'
 import { attachmentPath } from '../attachments.js'
 import { enqueuePendingBoardOp, readPendingBoardOps } from '../pendingOps.js'
-import { CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
+import { capacityAlertsPath, OLD_CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
 import { asOlderHost } from './older-host.mjs'
 
 beforeEach(() => configureSync('fixture', 1))
@@ -280,19 +280,20 @@ test('deleting a board deletes everything kept about it, and nothing about other
     files[activityPath(id, 'c1')] = {}
     files[attachmentPath(id, 'f1', 'image/png')] = 'blob'
     files[assignmentLogPath(id)] = {}
+    files[capacityAlertsPath(id)] = {}
     await enqueuePendingBoardOp(id, { type: 'rename-board', title: 'Queued card text' }, storage)
     files[`recovered-board-ops/${id}/r1.json`] = { id: 'r1', op: {} }
     files[`recovery-acknowledgements/${id}/r1.json`] = { id: 'r1' }
   }
-  files[CAPACITY_ALERTS_PATH] = { b: { board: true }, keep: { files: true } }
+  files[OLD_CAPACITY_ALERTS_PATH] = { b: { board: true }, keep: { files: true } }
   files['ui.json'] = { lastBoardId: 'b', boardViews: { b: 'mine', keep: 'all' }, collapsedLists: { b: ['x'] },
     openedLists: { b: [], keep: ['y'] }, seenCards: { b: {}, keep: {} } }
 
   await deleteBoard('b', storage)
   assert.deepEqual(Object.keys(files).filter(path => path.includes('/b/') || path.includes('/b.json') || path.endsWith('/b')), [])
   assert.equal((await readPendingBoardOps('keep', storage)).length, 1)
-  assert.ok(files[attachmentPath('keep', 'f1', 'image/png')] && files[activityPath('keep', 'c1')] && files[assignmentLogPath('keep')])
-  assert.deepEqual(files[CAPACITY_ALERTS_PATH], { keep: { files: true } })
+  assert.ok(files[attachmentPath('keep', 'f1', 'image/png')] && files[activityPath('keep', 'c1')] && files[assignmentLogPath('keep')] && files[capacityAlertsPath('keep')])
+  assert.deepEqual(files[OLD_CAPACITY_ALERTS_PATH], { keep: { files: true } })
   assert.deepEqual(files['ui.json'], { lastBoardId: null, boardViews: { keep: 'all' }, collapsedLists: {},
     openedLists: { keep: ['y'] }, seenCards: { keep: {} } })
 })

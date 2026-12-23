@@ -4,7 +4,17 @@
 // board dropped back below that share and filled up a second time. Each
 // member's Kanban tells its own owner.
 
-export const CAPACITY_ALERTS_PATH = 'capacity-alerts.json'
+import { updateDocument } from './storage.js'
+
+// Which warnings were sent, one file per board, so boards never overwrite each
+// other. Two devices writing one board's file at once can lose a flag, which
+// costs one repeated push.
+export const capacityAlertsPath = id => `capacity-alerts/${id}.json`
+
+// Older versions kept every board's flags in this one file. It still answers
+// for a board that has no file of its own yet, and only ever shrinks: a board's
+// entry goes when the board is deleted or joined again.
+export const OLD_CAPACITY_ALERTS_PATH = 'capacity-alerts.json'
 
 const KINDS = ['board', 'files']
 
@@ -27,28 +37,57 @@ export function capacityAlertMessage(kind, boardTitle, capacity) {
     }
 }
 
-// `notify` resolves to whether the push was sent; one that failed stays due
-// and is tried again the next time the board is looked at.
-export async function alertCapacity({ storage, notify, boardId, boardTitle, capacity }) {
-  const saved = (await storage.get(CAPACITY_ALERTS_PATH).catch(() => null)) || {}
-  const previous = saved[boardId] || {}
-  const full = { board: Boolean(capacity.nearlyFull), files: Boolean(capacity.filesNearlyFull) }
-  const sent = []
-  for (const kind of KINDS) {
-    if (!full[kind] || previous[kind]) continue
-    const message = capacityAlertMessage(kind, boardTitle, capacity)
-    if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}` })) sent.push(kind)
-  }
-  const recorded = Object.fromEntries(KINDS.map(kind => [kind, full[kind] && (Boolean(previous[kind]) || sent.includes(kind))]))
-  if (KINDS.some(kind => recorded[kind] !== Boolean(previous[kind]))) {
-    await storage.set(CAPACITY_ALERTS_PATH, { ...saved, [boardId]: recorded }).catch(() => {})
-  }
-  return sent
+// What is saved at `path`, with this device's own unsent change on top (which
+// a versioned read leaves out). Rejects when the server could not be asked: a
+// plain read would answer null then, as if nothing had ever been saved.
+async function readSaved(storage, path) {
+  const { offline } = await storage.getWithVersion(path)
+  if (offline) throw new Error(`${path} cannot be read while offline.`)
+  return storage.get(path)
 }
 
+// Looks at one board run in order, so a second look sees what the first one
+// recorded. Forgetting a board drops its queue: a look still in it sends and
+// records nothing more, and later looks do not wait for it.
+const queues = new Map()
+
+// `notify` resolves to whether the push was sent; one that failed stays due
+// and is tried again the next time the board is looked at. `isCurrent` says
+// whether the viewer still has the board open: a push not sent by then stays
+// due too, but what was already sent or seen is still recorded. Rejects only
+// when the flags could not be read, before sending anything, so the caller can
+// look again.
+export function alertCapacity({ storage, notify, boardId, boardTitle, capacity, isCurrent = () => true }) {
+  const queue = queues.get(boardId) || { tail: Promise.resolve() }
+  queues.set(boardId, queue)
+  const forgotten = () => queues.get(boardId) !== queue
+  const look = queue.tail.then(async () => {
+    const path = capacityAlertsPath(boardId)
+    const previous = await readSaved(storage, path) || (await readSaved(storage, OLD_CAPACITY_ALERTS_PATH))?.[boardId] || {}
+    const full = { board: Boolean(capacity.nearlyFull), files: Boolean(capacity.filesNearlyFull) }
+    const sent = []
+    for (const kind of KINDS) {
+      if (!full[kind] || previous[kind] || !isCurrent() || forgotten()) continue
+      const message = capacityAlertMessage(kind, boardTitle, capacity)
+      if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}` })) sent.push(kind)
+    }
+    const recorded = Object.fromEntries(KINDS.map(kind => [kind, full[kind] && (Boolean(previous[kind]) || sent.includes(kind))]))
+    if (KINDS.some(kind => recorded[kind] !== Boolean(previous[kind]))) {
+      await updateDocument(path, () => (forgotten() ? undefined : recorded), storage).catch(() => {})
+    }
+    return sent
+  })
+  queue.tail = look.catch(() => {})
+  return look
+}
+
+// For a board that was deleted, or joined again: nothing was sent about it yet.
 export async function forgetCapacityAlerts(storage, boardId) {
-  const saved = await storage.get(CAPACITY_ALERTS_PATH)
-  if (!saved || !Object.hasOwn(saved, boardId)) return
-  const { [boardId]: _, ...rest } = saved
-  await storage.set(CAPACITY_ALERTS_PATH, rest)
+  queues.delete(boardId)
+  await storage.remove(capacityAlertsPath(boardId))
+  await updateDocument(OLD_CAPACITY_ALERTS_PATH, saved => {
+    if (!saved || !Object.hasOwn(saved, boardId)) return undefined
+    const { [boardId]: _, ...rest } = saved
+    return rest
+  }, storage)
 }

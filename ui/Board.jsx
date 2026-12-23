@@ -728,6 +728,9 @@ export default memo(function Board({
   const [members, setMembers] = useState(null)
   // The limits the board's host enforces, known from its first poll.
   const [sharedLimits, setSharedLimits] = useState(null)
+  // Bumped to look again after a capacity look that could not read its flags.
+  const [capacityLook, setCapacityLook] = useState(0)
+  const capacityUnreadRef = useRef(false)
   const [identity, setIdentity] = useState(null)
   const [verifiedHandles, setVerifiedHandles] = useState({})
   const [memberAvatars, setMemberAvatars] = useState({})
@@ -919,6 +922,11 @@ export default memo(function Board({
   const publishAvailability = useCallback(next => {
     availabilityRef.current = next
     setAvailability(next)
+    // Every successful poll of a shared board reports it ready.
+    if (next.kind === 'ready' && capacityUnreadRef.current) {
+      capacityUnreadRef.current = false
+      setCapacityLook(look => look + 1)
+    }
   }, [])
 
   useEffect(() => {
@@ -2092,12 +2100,18 @@ export default memo(function Board({
   // Only a shared board has a size limit that matters (private boards can grow to ~50 MB).
   // Measuring walks the whole board, so it runs only when the board changes.
   const capacity = useMemo(() => share && sharedLimits && board ? boardCapacity(board, sharedLimits) : null, [board, share, sharedLimits])
-  const capacityAlert = capacity ? `${capacity.nearlyFull}/${capacity.filesNearlyFull}` : ''
+  // Only a board its host still answers for: a revoked or unreachable one warns nobody.
+  const capacityAlert = capacity && availability.kind === 'ready' ? `${capacity.nearlyFull}/${capacity.filesNearlyFull}` : ''
   useEffect(() => {
     const storage = window.mobius?.storage
-    if (!capacity || !storage) return
-    alertCapacity({ storage, notify: notifyOwner, boardId, boardTitle: board?.title, capacity }).catch(() => {})
-  }, [boardId, capacityAlert])
+    if (!capacityAlert || !storage) return undefined
+    let current = true
+    // The ref learns that access was lost before the next render does.
+    const isCurrent = () => current && availabilityRef.current.kind === 'ready'
+    alertCapacity({ storage, notify: notifyOwner, boardId, boardTitle: board?.title, capacity, isCurrent })
+      .catch(() => { if (current) capacityUnreadRef.current = true })
+    return () => { current = false }
+  }, [boardId, capacityAlert, capacityLook])
   const hasFilters = !!filterText.trim() || filterLabels.length > 0
   const narrowed = hasFilters || boardView !== 'all'
   const linkedCard = board?.cards?.[openCardId]

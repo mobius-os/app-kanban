@@ -9,6 +9,7 @@
 
 import { PUBLICATION, fencePublication, publicationPending } from './publication.js'
 import { privateBoardComments } from './comments.js'
+import { forgetCapacityAlerts } from './capacityAlerts.js'
 import { normalizeBoard, boardPath, cleanupPath, getBoard } from './storage.js'
 
 let API = null
@@ -243,6 +244,8 @@ async function saveJoinedBoard(res) {
     // An unfinished delete from before this join would keep the board hidden.
     await store().remove(cleanupPath(boardId))
     await store().durableWrite(boardPath(boardId), doc)
+    // Warnings sent before this join say nothing about the board as joined now.
+    await forgetCapacityAlerts(store(), boardId)
   } catch (error) {
     // Membership is already durable; discovery includes that pointer and the
     // board can pull its authority even with no local copy. No rollback/delete.
