@@ -2,10 +2,11 @@
 // Thin command-line transport for the same repository the board screen uses.
 import { createBoardRepository } from '../boardRepository.js'
 import { configureSync, recoverMemberships } from '../sync.js'
-import { createBoard, uid } from '../storage.js'
+import { boardPath, createBoard, normalizeBoard, uid } from '../storage.js'
 import { isIsoDate } from '../domain.js'
 import { cardPullUrls, hasCardCompletion } from '../operations.js'
 import { parsePullRequestUrl, pullMatchesCard } from '../prMatching.js'
+import { PUBLICATION } from '../publication.js'
 
 const base = process.env.API_BASE_URL
 const token = process.env.AGENT_TOKEN
@@ -221,6 +222,80 @@ async function syncOpenPrs(dryRun) {
   }
   return { matched, skipped, dryRun }
 }
+// The reducer silently ignores a missing card, a duplicate id, blank text or an
+// unknown item, so every edit says how the saved card must look to count.
+// An ignored duplicate add counts only as an exact retry; `conflict` names the
+// refusal when the item already on the card differs.
+const checklistEdits = {
+  'add-checklist-item': {
+    needsText: true,
+    operation: ({ cardId, itemId, text, done }) => ({ type: 'add-checklist-item', cardId, item: { id: itemId, text, done } }),
+    saved: (item, { text, done }) => item?.text === text && Boolean(item.done) === done,
+    conflict: 'Conflict: a checklist item with this itemId already has different text or checked state, so it was left unchanged.',
+  },
+  'rename-checklist-item': {
+    needsText: true, needsItem: true,
+    operation: ({ cardId, itemId, text }) => ({ type: 'update-checklist-item', cardId, itemId, text }),
+    saved: (item, { text }) => item?.text === text,
+  },
+  'remove-checklist-item': {
+    needsItem: true,
+    operation: ({ cardId, itemId }) => ({ type: 'delete-checklist-item', cardId, itemId }),
+    saved: item => !item,
+  },
+}
+const findItem = (card, itemId) => card?.checklist?.find(item => item?.id === itemId)
+// True when the card still needs the edit, false when this add is already on it;
+// throws when the edit must be refused.
+function checklistNeedsWrite(edit, card, wanted) {
+  if (!card) throw new Error('Card was not found on this board.')
+  const item = findItem(card, wanted.itemId)
+  if (edit.needsItem && !item) throw new Error('Checklist item was not found on the current card.')
+  if (edit.needsItem || !item) return true
+  if (!edit.saved(item, wanted)) throw new Error(edit.conflict)
+  return false
+}
+// A private save rewrites the board even when the edit changes nothing, so this
+// repository checks the copy each private write attempt reads. A shared board is
+// left to its host, which is only sent real changes.
+function repositoryCheckingWrites(boardId, check) {
+  const checkedStorage = { ...storage, async getWithVersion(path) {
+    const read = await storage.getWithVersion(path)
+    if (path === boardPath(boardId) && read.value && !read.value[PUBLICATION]) {
+      check(normalizeBoard(structuredClone(read.value)))
+    }
+    return read
+  } }
+  return createBoardRepository({ storage: checkedStorage, request, via: 'agent' })
+}
+async function saveChecklistEdit(boardId, edit, wanted) {
+  const needsWrite = doc => checklistNeedsWrite(edit, doc.cards[wanted.cardId], wanted)
+  const current = await repository.read(boardId)
+  if (!needsWrite(current.doc) && current.authority === 'private') return current
+  const alreadyThere = new Error('The checklist item is already on the card.')
+  const checking = repositoryCheckingWrites(boardId, doc => { if (!needsWrite(doc)) throw alreadyThere })
+  try {
+    return await checking.mutate(boardId, edit.operation(wanted))
+  } catch (error) {
+    if (error !== alreadyThere) throw error
+    return repository.read(boardId)
+  }
+}
+async function editChecklist(command, boardId, data) {
+  const edit = checklistEdits[command]
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !validId(data.cardId)) throw new Error('cardId is required.')
+  const text = typeof data.text === 'string' ? data.text.trim() : ''
+  if (edit.needsText && !text) throw new Error('A non-empty text is required.')
+  if ((edit.needsItem || data.itemId !== undefined) && !validId(data.itemId)) throw new Error('itemId must be a safe non-empty string.')
+  if (data.done !== undefined && typeof data.done !== 'boolean') throw new Error('done must be a boolean.')
+  const itemId = data.itemId ?? uid()
+  const wanted = { cardId: data.cardId, itemId, text, done: data.done === true }
+  const saved = await saveChecklistEdit(boardId, edit, wanted)
+  const item = findItem(saved.doc.cards[data.cardId], itemId)
+  if (!edit.saved(item, wanted)) throw new Error((item && edit.conflict) || 'Checklist item was not saved.')
+  return { status: 'saved', appId, boardId, cardId: data.cardId, authority: saved.authority,
+    version: saved.version, card: saved.doc.cards[data.cardId] }
+}
 try {
   let result
   if (command === 'list') result = await repository.list()
@@ -258,6 +333,7 @@ try {
     result = { status: 'saved', appId, boardId, cardId: data.cardId, authority: saved.authority,
       version: saved.version, card: saved.doc.cards[data.cardId] }
   }
+  else if (Object.hasOwn(checklistEdits, command) && validId(boardId)) result = await editChecklist(command, boardId, await input())
   else if (['add-card', 'update-card', 'move-card'].includes(command) && validId(boardId)) {
     const data = await input()
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Input must be a JSON object.')
@@ -292,7 +368,7 @@ try {
     result = await completeMatchingCard(await input())
   } else if (command === 'sync-open-prs') {
     result = await syncOpenPrs(process.argv.includes('--dry-run'))
-  } else throw new Error('Usage: kanban.mjs list | create-board < input.json | read BOARD_ID | read-card BOARD_ID CARD_ID | add-card/update-card/move-card/set-checklist-item BOARD_ID < input.json | complete-matching-card < input.json | sync-open-prs [--dry-run]')
+  } else throw new Error('Usage: kanban.mjs list | create-board < input.json | read BOARD_ID | read-card BOARD_ID CARD_ID | add-card/update-card/move-card/set-checklist-item/add-checklist-item/rename-checklist-item/remove-checklist-item BOARD_ID < input.json | complete-matching-card < input.json | sync-open-prs [--dry-run]')
   console.log(JSON.stringify(result, null, 2))
 } catch (error) {
   console.error(JSON.stringify({ status: 'not-confirmed', error: error.message }))

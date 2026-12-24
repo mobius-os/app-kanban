@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { listBoards } from '../storage.js'
+import { readSource } from './ui-source.mjs'
 
 test('an unavailable board directory rejects instead of returning an empty collection', async () => {
   const previous = globalThis.window
@@ -27,9 +28,10 @@ test('a cold offline directory has honest app-owned copy and no futile retry', (
 
 
 test('an unavailable board exposes retry and the owning all-boards callback', () => {
-  const source = readFileSync(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const fallback = source.slice(source.indexOf('  if (!board) {'), source.indexOf('  const openCard_ ='))
+  const fallback = readSource('ui/board/BoardSkeleton.jsx')
   assert.match(fallback, /onClick=\{onAllBoards\}/)
   assert.match(fallback, /setLoadAttempt\(attempt => attempt \+ 1\)/)
   assert.doesNotMatch(fallback, /onClick=\{onClose\}/)
+  // The board hands its own callbacks to that fallback until the document loads.
+  assert.match(readSource('ui/Board.jsx'), /if \(!board\) \{\s*return <BoardSkeleton [^>]*onAllBoards=\{onAllBoards\}\s*recoveryButton=\{recoveryButton\} setLoadAttempt=\{setLoadAttempt\}/)
 })

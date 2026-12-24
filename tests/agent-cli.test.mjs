@@ -9,6 +9,8 @@ test('CLI writes private and shared boards through their authority using JSON an
   ], cards: {} })
   let local = makeBoard(), remote = makeBoard(), version = 1, shared = true
   let cacheWrites = 0, sharedWrites = 0, serviceUnavailable = false, hiddenUnavailable = false
+  let loseNextWriteResponse = false
+  let rivalEdit = null // another writer's change that beats the next private save
   const activityWrites = {}
   const pull = number => ({
     title: 'Fixture card', html_url: `https://github.com/mobius-os/app-kanban/pull/${number}`,
@@ -23,6 +25,13 @@ test('CLI writes private and shared boards through their authority using JSON an
     let body = ''
     for await (const chunk of req) body += chunk
     const send = value => res.end(JSON.stringify(value))
+    // The write has landed; drop the connection before the caller hears so.
+    const loseResponse = () => {
+      if (!loseNextWriteResponse) return false
+      loseNextWriteResponse = false
+      req.socket.destroy()
+      return true
+    }
     if (req.method === 'PUT' && req.headers['content-type'] !== 'application/json') {
       res.writeHead(415); send({ detail: 'JSON required' }); return
     }
@@ -58,7 +67,15 @@ test('CLI writes private and shared boards through their authority using JSON an
       } })
     }
     if (req.url === '/api/storage/apps/1/boards/b.json') {
-      if (req.method === 'PUT') { cacheWrites++; local = JSON.parse(body); res.writeHead(204); res.end(); return }
+      if (req.method === 'PUT' && rivalEdit) {
+        rivalEdit(); rivalEdit = null
+        res.writeHead(412); return send({})
+      }
+      if (req.method === 'PUT') {
+        cacheWrites++; local = JSON.parse(body)
+        if (loseResponse()) return
+        res.writeHead(204); res.end(); return
+      }
       res.setHeader('ETag', '"local"')
       return send(local)
     }
@@ -72,6 +89,7 @@ test('CLI writes private and shared boards through their authority using JSON an
         const data = JSON.parse(body)
         if (data.expected_version !== version) return send({ status: 'conflict' })
         remote = data.doc; sharedWrites++; version++
+        if (loseResponse()) return
         return send({ status: 'ok', version })
       }
       return send({ doc: remote, version })
@@ -91,6 +109,54 @@ test('CLI writes private and shared boards through their authority using JSON an
     child.on('close', code => code ? reject(new Error(stderr)) : resolve(JSON.parse(stdout)))
     child.stdin.end(JSON.stringify(input))
   })
+  // A repeated add counts as saved only when the item on the card has the same
+  // text and checked state, and it never edits the item that is already there.
+  const assertDuplicateAddsAreHonest = async board => {
+    const add = { cardId: 'stable', itemId: 'retry-1', text: 'Retried step' }
+    const stored = () => board().cards.stable.checklist.filter(item => item.id === add.itemId)
+    const unchecked = [{ id: 'retry-1', text: 'Retried step', done: false }]
+    loseNextWriteResponse = true
+    await assert.rejects(run('add-checklist-item', add), /not-confirmed/)
+    assert.deepEqual(stored(), unchecked, 'the add landed although its response was lost')
+    assert.equal((await run('add-checklist-item', add)).status, 'saved')
+    await assert.rejects(run('add-checklist-item', { ...add, done: true }), /Conflict/)
+    await assert.rejects(run('add-checklist-item', { ...add, text: 'Other step' }), /Conflict/)
+    assert.deepEqual(stored(), unchecked)
+
+    await run('set-checklist-item', { cardId: 'stable', itemId: add.itemId, done: true })
+    await assert.rejects(run('add-checklist-item', add), /Conflict/)
+    assert.equal((await run('add-checklist-item', { ...add, done: true })).status, 'saved')
+    assert.deepEqual(stored(), [{ ...unchecked[0], done: true }])
+  }
+  // Saving a private board also rewrites old card fields, so an edit that is
+  // refused, or is already there, must not reach the save at all.
+  const assertNoNeedlessPrivateSaves = async () => {
+    local.cards.legacy = { id: 'legacy', title: 'Old card', images: [{ id: 'img-1' }] }
+    const item = { id: 'kept-1', text: 'Kept step', done: false }
+    const add = { cardId: 'stable', itemId: item.id, text: item.text }
+    const rename = { ...add, text: 'New words' }
+    const checklist = () => local.cards.stable.checklist
+    local.cards.stable.checklist = [{ ...item }]
+    const writes = cacheWrites
+
+    assert.equal((await run('add-checklist-item', add)).status, 'saved')
+    await assert.rejects(run('add-checklist-item', { ...add, done: true }), /Conflict/)
+
+    // The same refusals when the other writer arrives after the first read.
+    rivalEdit = () => { local.cards.stable.checklist = [] }
+    await assert.rejects(run('rename-checklist-item', rename), /Checklist item was not found/)
+    rivalEdit = () => { local.cards.stable.checklist = [{ ...item, done: true }] }
+    local.cards.stable.checklist = []
+    await assert.rejects(run('add-checklist-item', add), /Conflict/)
+    rivalEdit = () => { local.cards.stable.checklist = [{ ...item }] }
+    local.cards.stable.checklist = []
+    assert.equal((await run('add-checklist-item', add)).status, 'saved')
+
+    assert.deepEqual(checklist(), [item])
+    assert.equal(cacheWrites, writes)
+    assert.deepEqual(local.cards.legacy.images, [{ id: 'img-1' }])
+    delete local.cards.legacy
+  }
   try {
     const input = { id: 'stable', columnId: 'todo', title: 'Fixture card' }
     assert.equal((await run('add-card', input)).authority, 'shared')
@@ -108,6 +174,18 @@ test('CLI writes private and shared boards through their authority using JSON an
     await assert.rejects(run('add-card', { id: '__proto__', columnId: 'todo', title: 'Unsafe' }), /safe non-empty string/)
     await assert.rejects(run('read', undefined, '../../2/boards/private'), /Usage/)
     assert.equal(sharedWrites, 3)
+    const sharedWritesBeforeChecklist = sharedWrites
+    const sharedAdd = await run('add-checklist-item', { cardId: 'stable', itemId: 'shared-1', text: 'Shared step' })
+    assert.equal(sharedAdd.authority, 'shared')
+    assert.deepEqual(remote.cards.stable.checklist, [{ id: 'shared-1', text: 'Shared step', done: false }])
+    await run('rename-checklist-item', { cardId: 'stable', itemId: 'shared-1', text: 'Renamed step' })
+    assert.equal(remote.cards.stable.checklist[0].text, 'Renamed step')
+    await run('remove-checklist-item', { cardId: 'stable', itemId: 'shared-1' })
+    assert.deepEqual(remote.cards.stable.checklist, [])
+    assert.equal(sharedWrites, sharedWritesBeforeChecklist + 3)
+    await assertDuplicateAddsAreHonest(() => remote)
+    const sharedWritesAfterChecklist = sharedWrites
+
     const priorCacheWrites = cacheWrites
     serviceUnavailable = true
     await assert.rejects(run('update-card', {cardId:'stable', patch:{notes:'Unconfirmed'}}), /Service unavailable/)
@@ -115,7 +193,7 @@ test('CLI writes private and shared boards through their authority using JSON an
     shared = false; local = makeBoard(); cacheWrites = 0
     assert.equal((await run('add-card', input)).authority, 'private')
     assert.equal(cacheWrites, 1)
-    assert.equal(sharedWrites, 3)
+    assert.equal(sharedWrites, sharedWritesAfterChecklist)
 
     local.cards.stable.assignee = 'Me'
     const firstPage = Array.from({ length: 50 }, (_, i) => ({ ...pull(i + 1), title: 'Unrelated' }))
@@ -188,6 +266,32 @@ test('CLI writes private and shared boards through their authority using JSON an
     await run('set-checklist-item', { cardId: 'stable', itemId: 'check-1', done: true })
     assert.equal(local.cards.stable.checklist[0].done, true)
     await assert.rejects(run('set-checklist-item', { cardId: 'stable', itemId: 'stale', done: true }), /Checklist item was not found/)
+
+    const added = await run('add-checklist-item', { cardId: 'stable', itemId: 'check-2', text: '  Ship  ' })
+    assert.deepEqual(added.card.checklist.at(-1), { id: 'check-2', text: 'Ship', done: false })
+    await run('add-checklist-item', { cardId: 'stable', itemId: 'check-2', text: 'Ship' })
+    assert.deepEqual(local.cards.stable.checklist.map(item => item.id), ['check-1', 'check-2'],
+      'a retried add with the same itemId does not duplicate the item')
+    const generated = await run('add-checklist-item', { cardId: 'stable', text: 'Announce', done: true })
+    assert.equal(local.cards.stable.checklist.find(item => item.text === 'Announce').done, true)
+    assert.ok(generated.card.checklist.at(-1).id)
+    await assert.rejects(run('add-checklist-item', { cardId: 'stable', text: '   ' }), /non-empty text/)
+    await assert.rejects(run('add-checklist-item', { cardId: 'missing', text: 'Orphan' }), /Card was not found/)
+    await assert.rejects(run('add-checklist-item', { cardId: 'stable', itemId: 'check-2', text: 'Different' }), /Conflict/)
+
+    await run('rename-checklist-item', { cardId: 'stable', itemId: 'check-2', text: ' Ship it ' })
+    assert.equal(local.cards.stable.checklist.find(item => item.id === 'check-2').text, 'Ship it')
+    await assert.rejects(run('rename-checklist-item', { cardId: 'stable', itemId: 'check-2', text: ' ' }), /non-empty text/)
+    await assert.rejects(run('rename-checklist-item', { cardId: 'stable', itemId: 'stale', text: 'Nope' }), /Checklist item was not found/)
+    assert.equal(local.cards.stable.checklist.find(item => item.id === 'check-2').text, 'Ship it')
+
+    await run('remove-checklist-item', { cardId: 'stable', itemId: 'check-2' })
+    assert.equal(local.cards.stable.checklist.some(item => item.id === 'check-2'), false)
+    await assert.rejects(run('remove-checklist-item', { cardId: 'stable', itemId: 'check-2' }), /Checklist item was not found/)
+    await assert.rejects(run('remove-checklist-item', { cardId: 'stable', itemId: '__proto__' }), /itemId/)
+    local.cards.stable.checklist = [{ id: 'check-1', text: 'Review', done: true }]
+    await assertDuplicateAddsAreHonest(() => local)
+    await assertNoNeedlessPrivateSaves()
 
     local.cards.stable.pullRequestUrls = []
     local.cards.stable.pullRequestUrl = ''
