@@ -155,6 +155,22 @@
     "ui/sync/useSharedBoardPoll.js"
   ],
   "store": {
+    "category": "productivity",
+    "keywords": [
+      "kanban",
+      "board",
+      "tasks",
+      "project",
+      "cards",
+      "drag and drop",
+      "shared board",
+      "collaboration",
+      "team",
+      "lists",
+      "due dates",
+      "assignees",
+      "organize"
+    ],
     "tagline": "Boards that open where you left off — and that your friends can join.",
     "description": "Kanban keeps your projects moving with drag-and-drop boards that stay out of your way. The app opens straight onto the board you last used, with a one-tap switcher for the rest.\n\nCards carry exactly what you need at a glance: where the work stands, its due date with overdue and due-today cues, and who owns it. Add notes, color labels, and checklists when a card needs more; filter by text or label when a board grows busy.\n\nBoards are collaborative: share one and invite people by their Möbius handle — they accept on their own Möbius and edit live from their own Kanban app, with every change merging safely so nobody's work is lost. Everything also works offline and syncs when you're back.",
     "screenshots": [
