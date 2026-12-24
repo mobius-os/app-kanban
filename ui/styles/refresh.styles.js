@@ -7,7 +7,6 @@ export const refreshCss = `  /* Strengthen hierarchy without changing status col
   .kb-sub { margin-top: 2px; font-size: 14px; line-height: 1.4; }
   .kb-divider { width: calc(100% - 40px); }
   .kb-filterbar { padding: 10px 20px 0; gap: 7px; }
-  .kb-filter-label-btn { border-radius: 8px; font-weight: 600; }
   .kb-board { gap: 16px; padding: 18px 20px 22px; scroll-padding-inline: 20px; }
   /* Lists grow into spare width on wide screens, up to 400px each. */
   .kb-col { flex: 1 0 336px; width: 336px; max-width: 400px; border-radius: 16px; background: color-mix(in srgb, var(--surface-2) 32%, var(--bg)); }
