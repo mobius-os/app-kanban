@@ -193,7 +193,7 @@ export const CSS = `
   .kb-switcher-row.kb-current { background: var(--surface-2); }
   .kb-switcher-row.kb-switcher-all { display: none; color: var(--muted); }
   .kb-switcher-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .kb-switcher-row > svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--accent); }
+  .kb-switcher-row > svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--text); }
   .kb-switcher-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .kb-switcher-row-title { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kb-switcher-row-meta { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); }
@@ -229,7 +229,7 @@ export const CSS = `
   .kb-filter-input { flex: 1 1 220px; min-width: 120px; }
   .kb-filter-label-btn { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 44px; padding: 0 11px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--muted); font: 550 12px var(--font); cursor: pointer; }
   .kb-filter-label-btn .kb-filter-dot { width: 10px; height: 10px; }
-  .kb-filter-label-btn.kb-on { background: var(--surface-2); border-color: var(--accent); color: var(--text); }
+  .kb-filter-label-btn.kb-on { background: var(--sel-fill, var(--surface-2)); border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); color: var(--text); font-weight: 650; }
   .kb-field-label { font-size: 12px; font-weight: 600; color: var(--muted); }
   .kb-join-cancel { align-self: flex-start; }
   .kb-load-error { width: min(100% - 32px, 680px); margin: 20px auto; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
@@ -302,7 +302,7 @@ export const CSS = `
   .kb-iconbtn:disabled { opacity: 0.3; cursor: default; background: transparent; }
   .kb-backbtn { margin-left: -8px; }
   .kb-homebtn { margin-left: -8px; }
-  .kb-filter-active { color: var(--accent); background: var(--surface-2); }
+  .kb-filter-active { color: var(--text); background: var(--sel-fill, var(--surface-2)); }
   .kb-cards {
     flex: 1 1 auto;
     overflow-y: auto;
@@ -328,7 +328,7 @@ export const CSS = `
     touch-action: pan-x pan-y;
     user-select: none;
     -webkit-user-select: none;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    box-shadow: none; /* no resting shadow: the hairline edge defines the card; hover still lifts it */
     transition: box-shadow 120ms ease-out, transform 120ms ease-out;
     min-height: 44px;
   }
@@ -349,7 +349,7 @@ export const CSS = `
   .kb-card-file { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); color: var(--muted); font-size: 12.5px; pointer-events: none; }
   .kb-card-file-badge { flex: 0 0 auto; padding: 2px 5px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font-size: 10px; font-weight: 750; letter-spacing: 0.02em; }
   .kb-card-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .kb-card-title a { position: relative; z-index: 2; pointer-events: auto; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .kb-card-title a { position: relative; z-index: 2; pointer-events: auto; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   /* The clip keeps long chips inside the card; its 4px padding, cancelled by the
      negative margin, leaves room for the "your card" avatar ring without moving anything. */
   .kb-card-meta { min-width: 0; min-height: 30px; margin: -4px; padding: 4px; display: flex; align-items: center; gap: 9px; overflow: hidden; }
@@ -425,7 +425,7 @@ export const CSS = `
     color: var(--muted);
     font-weight: 600;
   }
-  .kb-addcard:hover { border-color: color-mix(in srgb, var(--accent) 44%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--text); }
+  @media (hover: hover) { .kb-addcard:hover { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); color: var(--text); } }
   .kb-addcard > svg, .kb-addcol > svg, .kb-btn > svg, .kb-newtile > svg { width: 18px; height: 18px; flex: 0 0 auto; }
   .kb-addcard:focus-visible { outline: 2px solid var(--accent); }
   /* Quiet arrows at the board's edges when more lists lie beyond them. */
@@ -460,7 +460,7 @@ export const CSS = `
   }
   .kb-input::placeholder { color: color-mix(in srgb, var(--text) 70%, var(--bg)); opacity: 1; }
   .kb-input:focus { outline: none; }
-  .kb-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .kb-input:focus-visible { outline: none; border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); box-shadow: 0 0 0 1px var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); }
   .kb-composer-row { display: flex; gap: 8px; }
   .kb-col-confirm {
     margin: 4px 10px 10px;
@@ -489,7 +489,7 @@ export const CSS = `
   }
   .kb-btn-compact { min-height: 44px; padding: 6px 12px; }
   .kb-btn:disabled { opacity: 0.45; cursor: default; }
-  .kb-btn-primary { background: var(--accent); color: var(--accent-fg); }
+  .kb-btn-primary { background: var(--btn-fill, var(--surface-2)); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1px var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent)); }
   .kb-btn-quiet { background: transparent; color: var(--muted); }
   .kb-btn-danger { background: var(--danger); color: var(--accent-fg); }
   .kb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -667,7 +667,7 @@ export const CSS = `
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .kb-notes-display a { position: relative; z-index: 2; pointer-events: auto; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .kb-notes-display a { position: relative; z-index: 2; pointer-events: auto; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .kb-notes-empty { color: var(--muted); }
   .kb-pr-line { min-height: 44px; display: flex; align-items: center; gap: 10px; }
   .kb-section-line { min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -675,7 +675,7 @@ export const CSS = `
   .kb-pr-link { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px; color: var(--text); text-decoration: none; }
   .kb-pr-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 560; }
   .kb-pr-ref { color: var(--muted); font-size: 12px; }
-  .kb-pr-link:hover .kb-pr-name { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .kb-pr-link:hover .kb-pr-name { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   /* Small icon buttons inside a card section (pull request refresh, add, and
      edit) share one size and one right edge. On touch screens the hit area
      still reaches 44px around the 32px button. */
@@ -697,7 +697,7 @@ export const CSS = `
     .kb-pr-editor .kb-input { font-size: 16px; }
   }
   .kb-pr-status { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; }
-  .kb-pr-status-open { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .kb-pr-status-open { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
   .kb-pr-status-draft { background: var(--surface-2); color: var(--muted); }
   .kb-pr-status-unknown { border: 1px dashed var(--border); color: var(--muted); }
   .kb-pr-status-merged { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--kb-success); }
@@ -732,7 +732,6 @@ export const CSS = `
   .kb-iconbtn { border-radius: 8px; }
   .kb-iconbtn:hover { background: var(--surface-2); color: var(--text); }
   .kb-addcol { width: 230px; border-radius: 14px; border-style: solid; border-width: 1px; background: color-mix(in srgb, var(--surface-2) 45%, transparent); font-weight: 600; }
-  .kb-addcol:hover { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); }
   @media (max-width: 640px) {
     .kb-header { min-height: 64px; padding: 10px 16px 7px; }
     .kb-title, .kb-switcher-button { font-size: 18px; }
@@ -818,7 +817,7 @@ export const CSS = `
     cursor: pointer;
     min-height: 44px;
   }
-  .kb-chip.kb-on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .kb-chip.kb-on { border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); background: var(--sel-fill, var(--surface-2)); color: var(--text); font-weight: 600; }
   .kb-chip:disabled { opacity: 0.55; cursor: default; }
   .kb-chip:focus-visible { outline: 2px solid var(--accent); }
   .kb-assignee-picker { position: relative; min-width: 0; margin-top: 8px; }
@@ -895,7 +894,7 @@ export const CSS = `
     font: 500 13px/1.2 var(--font);
   }
   .kb-assignee-search > input::placeholder { color: var(--muted); opacity: 1; }
-  .kb-assignee-search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+  .kb-assignee-search:focus-within { box-shadow: inset 0 0 0 2px var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); }
   .kb-assignee-options { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
   .kb-assignee-option {
     width: 100%;
@@ -913,11 +912,11 @@ export const CSS = `
     cursor: pointer;
   }
   .kb-assignee-option > .kb-member-avatar-small { width: 28px; height: 28px; margin-left: 0; border-width: 1px; }
-  .kb-assignee-option > svg { width: 17px; height: 17px; flex: 0 0 auto; color: var(--accent); }
+  .kb-assignee-option > svg { width: 17px; height: 17px; flex: 0 0 auto; color: var(--text); }
   .kb-assignee-option-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .kb-assignee-option-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
   .kb-assignee-option-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
-  .kb-assignee-option-icon { background: color-mix(in srgb, var(--accent) 15%, var(--surface-2)); color: var(--accent); }
+  .kb-assignee-option-icon { background: var(--surface-2); color: var(--text); }
   .kb-assignee-option:focus-visible,
   .kb-assignee-mobile-head .kb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .kb-assignee-me { margin-bottom: 4px; border-bottom: 1px solid var(--border); border-radius: 9px 9px 3px 3px; padding-bottom: 10px; }
@@ -997,7 +996,7 @@ export const CSS = `
     font-size: 14px;
     font-weight: 500;
   }
-  .kb-invite-tile { cursor: default; border-color: color-mix(in srgb, var(--accent) 58%, var(--border)); }
+  .kb-invite-tile { cursor: default; border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); }
   .kb-invite-tile .kb-tile-title { padding-right: 0; }
   .kb-invite-tile .kb-composer-row { margin-top: auto; }
   .kb-join-tile .kb-tile-title { padding-right: 0; }
@@ -1028,11 +1027,12 @@ export const CSS = `
     .kb-assignee-trigger:not(:disabled):hover,
     .kb-assignee-option:hover,
     .kb-check-item:hover { background: var(--surface-2); }
-    .kb-btn-primary:hover, .kb-card-toolbar-done:hover, .kb-btn-danger:hover { filter: brightness(0.94); }
-    .kb-chip:not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 62%, var(--border)); background: var(--surface-2); }
+    .kb-btn-primary:hover, .kb-card-toolbar-done:hover { background: var(--btn-fill-hover, color-mix(in srgb, var(--surface-2) 88%, var(--text))); }
+    .kb-btn-danger:hover { filter: brightness(0.94); }
+    .kb-chip:not(:disabled):hover { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); background: var(--surface-2); }
     .kb-addcol:hover { color: var(--text); border-color: var(--muted); background: color-mix(in srgb, var(--surface-2) 52%, transparent); }
     .kb-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--kb-danger); }
-    .kb-tile:not(.kb-tile-confirm):hover { border-color: color-mix(in srgb, var(--accent) 72%, var(--border)); transform: translateY(-1px); }
+    .kb-tile:not(.kb-tile-confirm):hover { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); }
     .kb-newtile:hover { color: var(--text); background: color-mix(in srgb, var(--surface-2) 52%, transparent); }
     .kb-card:not(.kb-ghost):not(.kb-lifted):hover {
       transform: translateY(-1px);
@@ -1117,8 +1117,7 @@ export const CSS = `
 
   .kb-check-text { min-width: 0; padding: 4px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: text; }
   .kb-check-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .kb-check-text a { color: var(--accent); font-weight: 550; text-decoration: none; }
-  .kb-check-text a:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .kb-check-text a { color: inherit; font-weight: 550; text-decoration: underline; text-underline-offset: 2px; }
   .kb-check-edit { min-width: 0; min-height: 40px; flex: 1; }
   .kb-lightbox-scrim { z-index: 70; background: rgba(0,0,0,.72); }
   .kb-lightbox { position: fixed; inset: 6vh 6vw; z-index: 71; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
@@ -1227,7 +1226,8 @@ export const CSS = `
 
 
   /* Filled buttons use the platform fill roles, which keep their labels at AA contrast. */
-  .kb-btn-primary, .kb-card-toolbar-done { background: var(--kb-accent-fill); color: var(--accent-fg); }
+  /* Primary is Möbius's neutral filled button: --btn-fill with a bold --text label and a faint edge. */
+  .kb-btn-primary, .kb-card-toolbar-done { background: var(--btn-fill, var(--surface-2)); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1px var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent)); }
   /* Darken the legacy danger fill enough for white labels in dark mode too. */
   .kb-btn-danger { background: var(--danger-fill, color-mix(in srgb, var(--danger) 75%, #000)); color: var(--accent-fg); }
 
@@ -1310,7 +1310,7 @@ export const CSS = `
   /* Purple means you: your cards, and cards changed since you last looked. */
   .kb-view-option.is-you .kb-view-count {
     background: color-mix(in srgb, var(--accent) 16%, transparent);
-    color: var(--accent);
+    color: var(--text);
   }
   /* Phones show this chip instead of the view switch and filter button; it
      opens both in one sheet. */
@@ -1318,7 +1318,7 @@ export const CSS = `
   .kb-show-chip::after { content: ""; position: absolute; inset: -5px 0; }
   .kb-show-chip > svg { width: 14px; height: 14px; color: var(--muted); }
   .kb-show-count { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .kb-show-chip.is-you .kb-show-count { color: var(--accent); }
+  .kb-show-chip.is-you .kb-show-count { color: var(--text); }
   .kb-show-chip.is-filtered { border-color: color-mix(in srgb, var(--text) 38%, var(--border)); }
   .kb-show-dot { position: absolute; top: -2px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
   /* Between a phone and a wide window the four views do not fit beside the
@@ -1339,7 +1339,7 @@ export const CSS = `
   .kb-show-sheet .kb-filter-input { flex: 0 0 auto; }
   .kb-show-sheet .kb-filter-labels { flex-wrap: wrap; overflow: visible; }
   .kb-view-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 10px 20px 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
-  .kb-view-note .kb-quiet-action { color: var(--accent); }
+  .kb-view-note .kb-quiet-action { color: var(--text); }
   @media (max-width: 640px) { .kb-view-note { padding-inline: 16px; } }
 
   .kb-activity-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -1379,7 +1379,7 @@ export const CSS = `
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: color-mix(in srgb, var(--accent) 70%, var(--bg));
+    color: inherit;
     font: 650 13.5px var(--font);
     cursor: pointer;
   }
@@ -1436,7 +1436,7 @@ export const CSS = `
   }
   .kb-popover-menu > button { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 550 14px/1.2 var(--font); text-align: left; cursor: pointer; }
   .kb-popover-menu > button:hover, .kb-popover-menu > button:focus-visible { background: var(--surface-2); outline: none; }
-  .kb-popover-menu > button > svg { width: 15px; height: 15px; margin-left: auto; color: var(--accent); }
+  .kb-popover-menu > button > svg { width: 15px; height: 15px; margin-left: auto; color: var(--text); }
   .kb-popover-backdrop { position: fixed; inset: 0; z-index: 89; background: rgba(0, 0, 0, 0.24); }
   .kb-popover-menu.is-sheet { position: fixed; inset: auto 8px max(8px, env(safe-area-inset-bottom)); z-index: 90; min-width: 0; max-height: min(70dvh, 480px); border-radius: 16px; padding: 8px; }
   .kb-menu-label { flex: 1 1 auto; min-width: 0; }
@@ -1473,7 +1473,7 @@ export const CSS = `
   }
   .kb-detail-chip > svg { width: 14px; height: 14px; flex: 0 0 auto; }
   .kb-detail-chip.is-empty { border-style: dashed; background: transparent; color: var(--muted); font-weight: 550; }
-  .kb-detail-chip.is-empty:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+  @media (hover: hover) { .kb-detail-chip.is-empty:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); color: var(--text); } }
   .kb-assignee-chip { padding-left: 4px; }
   .kb-chip-avatar { width: 26px; height: 26px; flex: 0 0 26px; font-size: 10px; }
   .kb-chip-swatch { width: 11px; height: 11px; flex: 0 0 11px; border-radius: 3px; }
@@ -1504,7 +1504,7 @@ export const CSS = `
   .kb-section-progress.is-done > span { background: var(--kb-success); }
   .kb-section-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
   .kb-show-more, .kb-quiet-action { min-height: 36px; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; font: 600 13px/1 var(--font); cursor: pointer; }
-  .kb-show-more { color: var(--accent); }
+  .kb-show-more { color: var(--text); }
   .kb-show-more > svg { width: 14px; height: 14px; transition: transform 0.2s ease; }
   .kb-show-more.is-expanded > svg { transform: rotate(180deg); }
   .kb-quiet-action { color: var(--muted); }
@@ -1524,10 +1524,10 @@ export const CSS = `
   .kb-check-item:hover .kb-check-delete, .kb-check-delete:focus-visible { opacity: 1; }
   .kb-pr-section { gap: 2px; }
   .kb-attach-hint { margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-  .kb-attach-notice { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 6px 4px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--text); font-size: 13px; line-height: 1.35; }
-  .kb-attach-notice > svg { flex: 0 0 auto; width: 15px; height: 15px; color: var(--accent-text, var(--accent)); }
+  .kb-attach-notice { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 6px 4px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 13px; line-height: 1.35; }
+  .kb-attach-notice > svg { flex: 0 0 auto; width: 15px; height: 15px; color: var(--muted); }
   .kb-attach-notice > span { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
-  .kb-attach-notice .kb-quiet-action { flex: 0 0 auto; min-height: 36px; padding: 0 10px; color: var(--accent-text, var(--accent)); }
+  .kb-attach-notice .kb-quiet-action { flex: 0 0 auto; min-height: 36px; padding: 0 10px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .kb-attachment-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .kb-attachment-tile { position: relative; min-width: 0; margin: 0; }
   .kb-attachment-open { width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
@@ -1569,9 +1569,9 @@ export const CSS = `
   .kb-card-tab:hover, .kb-card-tab[aria-selected="true"] { color: var(--text); }
   .kb-card-tab:focus-visible { outline-offset: -4px; border-radius: 10px; }
   .kb-card-tab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; background: transparent; transition: background 0.12s ease; }
-  .kb-card-tab[aria-selected="true"]::after { background: var(--accent); }
+  .kb-card-tab[aria-selected="true"]::after { background: var(--text); }
   .kb-card-tab .kb-view-count { font-weight: 650; }
-  .kb-card-tab[aria-selected="true"] .kb-view-count { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+  .kb-card-tab[aria-selected="true"] .kb-view-count { background: color-mix(in srgb, var(--muted) 24%, transparent); color: var(--text); }
   /* The three panels share one box, as tall as the Home tab: Home stays in
      layout while another tab shows (hidden from sight, not removed), and the
      other two are size-contained, so they fill that box and scroll inside it
@@ -1622,7 +1622,7 @@ export const CSS = `
   .kb-comment-field { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
   .kb-comment-input { flex: 1 1 auto; min-width: 0; min-height: 40px; max-height: 160px; padding: 9px 12px; resize: none; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; line-height: 1.45; }
   .kb-comment-send { min-height: 40px; }
-  .kb-mention { color: var(--accent); font-weight: 620; }
+  .kb-mention { color: var(--text); font-weight: 620; }
   .kb-mention.is-you { padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
   .kb-comment-bubble.is-for-you { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); }
   /* Tall enough for the six members the picker shows at most (6 × 44px rows
