@@ -13,7 +13,5 @@ export const desktopDialogCss = `  /* Desktop: sharing opens as a centred dialog
     }
     .kb-sheet:not(.kb-card-sheet):not(.kb-switcher-panel) > .kb-sheet-grab { display: none; }
   }
-  @media (max-width: 640px) {
-  }
 
 `
