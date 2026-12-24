@@ -23,6 +23,7 @@ import {
   toggleChecklistItem,
   visibleToFullIndex,
 } from '../domain.js'
+import { readSource } from './ui-source.mjs'
 
 test('local boards remain writable offline because the app owns their pending operations', () => {
   assert.deepEqual(boardAccess(null, false), {
@@ -250,12 +251,12 @@ test('the Changed view shows only cards changed since you last looked', async ()
 })
 
 test('the cards you open or change yourself are remembered as seen', async () => {
-  const { readFile } = await import('node:fs/promises')
-  const source = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
+  const source = readSource('ui/sync/useBoardWrites.js')
+  const prefs = readSource('ui/board/useBoardViewPrefs.js')
   const mutate = source.slice(source.indexOf('const mutate = useCallback('), source.indexOf('const mutate = useCallback(') + 4000)
   assert.match(mutate, /markSeenRef\.current\(ownCardIds, optimistic\)/)
   assert.match(mutate, /markSeenRef\.current\(ownCardIds, landed\.doc\)/)
-  assert.match(source, /if \(openCardPrint\) markSeenRef\.current\(\[openCardId\]\)/)
+  assert.match(prefs, /if \(openCardPrint\) markSeenRef\.current\(\[openCardId\]\)/)
 })
 
 test('label choices list named labels first, unnamed colours after, and no label last', () => {

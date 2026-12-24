@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readSource } from './ui-source.mjs'
 import { alertCapacity, forgetCapacityAlerts, capacityAlertMessage, capacityAlertsPath, formatBytes, OLD_CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
 import { deleteBoard } from '../boardDeletion.js'
 import { boardPath } from '../storage.js'
@@ -199,36 +199,49 @@ test('a board nobody looks at any more is not warned about, but what was sent or
   assert.deepEqual(h.files[b1], { board: false, files: false })
 })
 
-// Runs the board view's own capacity effect and availability updates, with only
-// React and the alert module's surroundings substituted. `render` applies new
-// props the way React would: the effect runs again only when its inputs change.
-async function boardView({ storage, notify }) {
-  const source = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const between = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)))
-  const body = `${between('  const publishAvailability =', '  useEffect(')}
-${between('  const capacityAlert =', '  const hasFilters =')}
-return publishAvailability`
-  const state = { availability: { kind: 'ready' }, capacityLook: 0, capacity: capacity() }
+// Runs the board view's own capacity hook, with only React and the alert
+// module's surroundings substituted. `render` applies new props the way React
+// would: an effect runs again only when its inputs change, and a state change
+// renders again. `publish` is the ref write that comes before that render.
+function boardView({ storage, notify }) {
+  const source = readSource('ui/board/useCapacityWarning.js')
+  const slots = []
+  let next = 0
+  let changed = false
+  const slot = initial => (slots[next++] ??= initial)
+  const pending = []
+  const scope = {
+    window: { mobius: { storage } }, notifyOwner: notify, alertCapacity, boardCapacity: () => state.capacity,
+    useMemo: make => make(),
+    useRef: current => slot({ current }),
+    useState(value) {
+      const cell = slot({ value })
+      return [cell.value, update => { cell.value = update(cell.value); changed = true }]
+    },
+    useEffect(run, deps) {
+      const effect = slot({})
+      if (effect.deps?.every((dep, i) => Object.is(dep, deps[i]))) return
+      pending.push(() => { effect.cleanup?.(); Object.assign(effect, { deps, cleanup: run() }) })
+    },
+  }
+  const hook = source.slice(source.indexOf('export function')).replace('export function', 'return function')
+  const useCapacityWarning = Function(...Object.keys(scope), hook)(...Object.values(scope))
+  const state = { availability: { kind: 'ready' }, capacity: capacity() }
   const availabilityRef = { current: state.availability }
-  const capacityUnreadRef = { current: false }
-  let effect = {}
+  const board = { title: 'Roadmap' }
   const view = {
     render(props = {}) {
       Object.assign(state, props)
-      const scope = { ...state, availabilityRef, capacityUnreadRef, boardId: 'b1', board: { title: 'Roadmap' },
-        window: { mobius: { storage } }, notifyOwner: notify, alertCapacity,
-        useCallback: callback => callback,
-        useEffect(run, deps) {
-          if (effect.deps?.every((dep, i) => Object.is(dep, deps[i]))) return
-          effect.cleanup?.()
-          effect = { deps, cleanup: run() }
-        },
-        setAvailability: next => { state.availability = next },
-        setCapacityLook: update => { state.capacityLook = update(state.capacityLook) } }
-      view.publish = Function(...Object.keys(scope), body)(...Object.values(scope))
+      do {
+        changed = false
+        next = 0
+        useCapacityWarning({ boardId: 'b1', board, share: {}, sharedLimits: {}, availability: state.availability, availabilityRef })
+        for (const run of pending.splice(0)) run()
+      } while (changed)
     },
+    publish(availability) { availabilityRef.current = state.availability = availability },
     poll(kind) { view.publish({ kind }); view.render() },
-    leave() { effect.cleanup?.() },
+    leave() { for (const effect of slots) effect.cleanup?.() },
   }
   view.render()
   return view
@@ -245,7 +258,7 @@ for (const [name, end] of [
   test(`a check waiting behind a slow warning sends nothing once ${name}`, async () => {
     const h = harness()
     const slow = slowNotify(h.pushes)
-    const view = await boardView({ storage: h.storage, notify: slow.notify })
+    const view = boardView({ storage: h.storage, notify: slow.notify })
     view.render({ capacity: capacity({ board: true }) })
     await slow.asked
     view.render({ capacity: capacity({ board: true, files: true }) })
@@ -262,7 +275,7 @@ test('a check that could not read its flags runs again after the next successful
   const storage = { ...h.storage, getWithVersion: path => { if (path === b1) reads++; return h.storage.getWithVersion(path) } }
   const notify = async push => { h.pushes.push(push); return true }
   h.server.unreadable.add(b1)
-  const view = await boardView({ storage, notify })
+  const view = boardView({ storage, notify })
   view.render({ capacity: capacity({ board: true }) })
   const settle = () => new Promise(resolve => setTimeout(resolve, 10))
   await settle()
@@ -283,7 +296,7 @@ test('a check that could not read its flags runs again after the next successful
 test('a warning that could not be sent is due again after reconnecting', async () => {
   const h = harness()
   let sendable = false
-  const view = await boardView({ storage: h.storage, notify: async push => { if (sendable) h.pushes.push(push); return sendable } })
+  const view = boardView({ storage: h.storage, notify: async push => { if (sendable) h.pushes.push(push); return sendable } })
   view.render({ capacity: capacity({ board: true }) })
   await settled(h)
   sendable = true

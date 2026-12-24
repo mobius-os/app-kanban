@@ -3,7 +3,6 @@
 // failures are visible, and deleting a list or board deletes its history.
 import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { applyBoardPieces, configureSync } from '../sync.js'
 import { createBoardRepository } from '../boardRepository.js'
 import { activityPath, cardTimeline, describeActivity, describeCardChange } from '../activity.js'
@@ -15,6 +14,7 @@ import { attachmentPath } from '../attachments.js'
 import { enqueuePendingBoardOp, readPendingBoardOps } from '../pendingOps.js'
 import { capacityAlertsPath, OLD_CAPACITY_ALERTS_PATH } from '../capacityAlerts.js'
 import { asOlderHost } from './older-host.mjs'
+import { readSource } from './ui-source.mjs'
 
 beforeEach(() => configureSync('fixture', 1))
 
@@ -104,10 +104,11 @@ test('a private board reports activity it could not write; the edit stands', asy
   const saved = await createBoardRepository({ storage }).mutate('b', { type: 'update-card', cardId: 'c1', patch: { title: 'Renamed' } })
   assert.equal(doc.cards.c1.title, 'Renamed')
   assert.equal(saved.activity.status, 'failed')
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  assert.match(board, /result\?\.status === 'failed'[\s\S]{0,80}setSyncNote\(/u)
+  const store = readSource('ui/card/useCardDetailsStore.js')
+  const writes = readSource('ui/sync/useBoardWrites.js')
+  assert.match(store, /result\?\.status === 'failed'[\s\S]{0,80}setSyncNote\(/u)
   // Replayed queued edits report their activity too, so a failure there is not dropped.
-  assert.match(board, /\.mutate\(boardId, op, \{ sharedState: confirmedSharedRef\.current \}\)[\s\S]{0,240}noteActivity\(landed\.activity\)/u)
+  assert.match(writes, /\.mutate\(boardId, op, \{ sharedState: confirmedSharedRef\.current \}\)[\s\S]{0,240}noteActivity\(landed\.activity\)/u)
 })
 
 test('an assignee change is recorded, from a plain edit as much as from the picker', async () => {
@@ -180,8 +181,9 @@ test('a removed attachment’s file is deleted with the edit, also when a queued
   files['ui.json'] = {}
   await createBoardRepository({ storage }).mutate('b', { type: 'delete-card', cardId: 'c1' })
   assert.deepEqual(files['ui.json'], {})
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  assert.doesNotMatch(board.slice(board.indexOf('const deleteCard ='), board.indexOf('const attachFiles =')), /deleteCardAttachment/u)
+  const actions = readSource('ui/card/useCardActions.js')
+  assert.match(actions, /const deleteCard =/u)
+  assert.doesNotMatch(actions, /deleteCardAttachment/u)
 })
 
 test('a shared host that deletes files itself is not asked again; an older host is', async () => {
@@ -312,8 +314,7 @@ test('a cleanup that fails is reported after the board itself is gone', async ()
 })
 
 test('a colour-only label and the card counts are announced to screen readers', async () => {
-  const board = await readFile(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const tile = board.slice(board.indexOf('function Card('), board.indexOf('function memberRecords('))
+  const tile = readSource('ui/lists/CardTile.jsx')
   for (const name of ['kb-card-label', 'kb-card-count']) {
     for (const span of tile.match(new RegExp(`<span className=[^>]*${name}[^>]*>`, 'gu'))) {
       assert.match(span, /role="img"/u, span)
