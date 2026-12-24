@@ -48,7 +48,7 @@ export const cardSectionsCss = `  /* ---- Card sheet: status pill, details row, 
   }
   .kb-popover-menu > button { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 550 14px/1.2 var(--font); text-align: left; cursor: pointer; }
   .kb-popover-menu > button:hover, .kb-popover-menu > button:focus-visible { background: var(--surface-2); outline: none; }
-  .kb-popover-menu > button > svg { width: 15px; height: 15px; margin-left: auto; color: var(--accent); }
+  .kb-popover-menu > button > svg { width: 15px; height: 15px; margin-left: auto; color: var(--text); }
   .kb-popover-backdrop { position: fixed; inset: 0; z-index: 89; background: rgba(0, 0, 0, 0.24); }
   .kb-popover-menu.is-sheet { position: fixed; inset: auto 8px max(8px, env(safe-area-inset-bottom)); z-index: 90; min-width: 0; max-height: min(70dvh, 480px); border-radius: 16px; padding: 8px; }
   .kb-menu-label { flex: 1 1 auto; min-width: 0; }
@@ -62,8 +62,8 @@ export const cardSectionsCss = `  /* ---- Card sheet: status pill, details row, 
   .kb-menu-heading { padding: 6px 10px 4px; color: var(--muted); font-size: 13px; font-weight: 620; letter-spacing: -0.005em; }
   .kb-menu-separator { height: 1px; margin: 4px 6px; background: var(--border); }
   .kb-popover-menu > .kb-menu-danger, .kb-quiet-action.kb-menu-danger { color: var(--kb-danger); }
-  .kb-menu-date { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: var(--muted); font-size: 13px; }
-  .kb-menu-date input { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: 15px var(--font); color-scheme: light dark; }
+  .kb-menu-date { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; color: var(--muted); font-size: 13px; }
+  .kb-menu-date input { flex: 0 1 auto; width: auto; max-width: 180px; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); color: var(--text); font: 15px var(--font); color-scheme: light dark; }
   /* The title's focus ring reaches 4px below its box; 10px keeps it off the chips. */
   .kb-detail-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 16px; }
   .kb-detail-chips > .kb-chip-wrap, .kb-detail-chips .kb-assignee-picker { margin: 0; }
@@ -85,7 +85,7 @@ export const cardSectionsCss = `  /* ---- Card sheet: status pill, details row, 
   }
   .kb-detail-chip > svg { width: 14px; height: 14px; flex: 0 0 auto; }
   .kb-detail-chip.is-empty { border-style: dashed; background: transparent; color: var(--muted); font-weight: 550; }
-  .kb-detail-chip.is-empty:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+  @media (hover: hover) { .kb-detail-chip.is-empty:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); color: var(--text); } }
   .kb-assignee-chip { padding-left: 4px; }
   .kb-chip-avatar { width: 26px; height: 26px; flex: 0 0 26px; font-size: 10px; }
   .kb-chip-swatch { width: 11px; height: 11px; flex: 0 0 11px; border-radius: 3px; }
@@ -116,7 +116,7 @@ export const cardSectionsCss = `  /* ---- Card sheet: status pill, details row, 
   .kb-section-progress.is-done > span { background: var(--kb-success); }
   .kb-section-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
   .kb-show-more, .kb-quiet-action { min-height: 36px; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; font: 600 13px/1 var(--font); cursor: pointer; }
-  .kb-show-more { color: var(--accent); }
+  .kb-show-more { color: var(--text); }
   .kb-show-more > svg { width: 14px; height: 14px; transition: transform 0.2s ease; }
   .kb-show-more.is-expanded > svg { transform: rotate(180deg); }
   .kb-quiet-action { color: var(--muted); }
@@ -130,16 +130,15 @@ export const cardSectionsCss = `  /* ---- Card sheet: status pill, details row, 
   .kb-notes-conflict { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--kb-warning) 45%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--kb-warning) 9%, transparent); }
   .kb-notes-conflict p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
   .kb-notes-conflict-actions { display: flex; justify-content: flex-end; gap: 8px; }
-  .kb-notes-conflict-actions .kb-btn { min-height: 40px; }
   .kb-section .kb-checklist { gap: 2px; }
   .kb-check-delete { opacity: 0; transition: opacity 0.15s ease; }
   .kb-check-item:hover .kb-check-delete, .kb-check-delete:focus-visible { opacity: 1; }
   .kb-pr-section { gap: 2px; }
   .kb-attach-hint { margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-  .kb-attach-notice { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 6px 4px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--text); font-size: 13px; line-height: 1.35; }
-  .kb-attach-notice > svg { flex: 0 0 auto; width: 15px; height: 15px; color: var(--accent-text, var(--accent)); }
+  .kb-attach-notice { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 6px 4px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 13px; line-height: 1.35; }
+  .kb-attach-notice > svg { flex: 0 0 auto; width: 15px; height: 15px; color: var(--muted); }
   .kb-attach-notice > span { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
-  .kb-attach-notice .kb-quiet-action { flex: 0 0 auto; min-height: 36px; padding: 0 10px; color: var(--accent-text, var(--accent)); }
+  .kb-attach-notice .kb-quiet-action { flex: 0 0 auto; min-height: 36px; padding: 0 10px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .kb-attachment-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .kb-attachment-tile { position: relative; min-width: 0; margin: 0; }
   .kb-attachment-open { width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }

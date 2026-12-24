@@ -131,7 +131,7 @@ export const headerCss = `  .kb-header {
   .kb-switcher-row.kb-current { background: var(--surface-2); }
   .kb-switcher-row.kb-switcher-all { display: none; color: var(--muted); }
   .kb-switcher-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .kb-switcher-row > svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--accent); }
+  .kb-switcher-row > svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--text); }
   .kb-switcher-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .kb-switcher-row-title { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kb-switcher-row-meta { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); }

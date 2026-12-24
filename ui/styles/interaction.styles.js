@@ -17,11 +17,12 @@ export const interactionCss = `  @keyframes kb-column-enter {
     .kb-assignee-trigger:not(:disabled):hover,
     .kb-assignee-option:hover,
     .kb-check-item:hover { background: var(--surface-2); }
-    .kb-btn-primary:hover, .kb-card-toolbar-done:hover, .kb-btn-danger:hover { filter: brightness(0.94); }
-    .kb-chip:not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 62%, var(--border)); background: var(--surface-2); }
+    .kb-btn-primary:hover, .kb-card-toolbar-done:hover { background: var(--btn-fill-hover, color-mix(in srgb, var(--surface-2) 88%, var(--text))); }
+    .kb-btn-danger:hover { filter: brightness(0.94); }
+    .kb-chip:not(:disabled):hover { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); background: var(--surface-2); }
     .kb-addcol:hover { color: var(--text); border-color: var(--muted); background: color-mix(in srgb, var(--surface-2) 52%, transparent); }
     .kb-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--kb-danger); }
-    .kb-tile:not(.kb-tile-confirm):hover { border-color: color-mix(in srgb, var(--accent) 72%, var(--border)); transform: translateY(-1px); }
+    .kb-tile:not(.kb-tile-confirm):hover { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); }
     .kb-newtile:hover { color: var(--text); background: color-mix(in srgb, var(--surface-2) 52%, transparent); }
     .kb-card:not(.kb-ghost):not(.kb-lifted):hover {
       transform: translateY(-1px);

@@ -28,7 +28,7 @@ export const listsCss = `  .kb-divider {
   .kb-filter-input { flex: 1 1 220px; min-width: 120px; }
   .kb-filter-label-btn { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 44px; padding: 0 11px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--muted); font: 550 12px var(--font); cursor: pointer; }
   .kb-filter-label-btn .kb-filter-dot { width: 10px; height: 10px; }
-  .kb-filter-label-btn.kb-on { background: var(--surface-2); border-color: var(--accent); color: var(--text); }
+  .kb-filter-label-btn.kb-on { background: var(--sel-fill, var(--surface-2)); border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); color: var(--text); font-weight: 650; }
   .kb-field-label { font-size: 12px; font-weight: 600; color: var(--muted); }
   .kb-join-cancel { align-self: flex-start; }
   .kb-load-error { width: min(100% - 32px, 680px); margin: 20px auto; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
@@ -89,9 +89,11 @@ export const listsCss = `  .kb-divider {
     justify-content: center;
     width: 44px;
     height: 44px;
+    padding: 4px; /* a 44px tap; the drawn box (hover fill) is the 36px content box */
     border: none;
     border-radius: 10px;
     background: transparent;
+    background-clip: content-box;
     color: var(--muted);
     cursor: pointer;
     flex: 0 0 auto;
@@ -101,7 +103,7 @@ export const listsCss = `  .kb-divider {
   .kb-iconbtn:disabled { opacity: 0.3; cursor: default; background: transparent; }
   .kb-backbtn { margin-left: -8px; }
   .kb-homebtn { margin-left: -8px; }
-  .kb-filter-active { color: var(--accent); background: var(--surface-2); }
+  .kb-filter-active { color: var(--text); background: var(--sel-fill, var(--surface-2)); }
   .kb-cards {
     flex: 1 1 auto;
     overflow-y: auto;
@@ -127,7 +129,7 @@ export const listsCss = `  .kb-divider {
     touch-action: pan-x pan-y;
     user-select: none;
     -webkit-user-select: none;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    box-shadow: none; /* no resting shadow: the hairline edge defines the card; hover still lifts it */
     transition: box-shadow 120ms ease-out, transform 120ms ease-out;
     min-height: 44px;
   }
@@ -148,7 +150,7 @@ export const listsCss = `  .kb-divider {
   .kb-card-file { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); color: var(--muted); font-size: 12.5px; pointer-events: none; }
   .kb-card-file-badge { flex: 0 0 auto; padding: 2px 5px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font-size: 10px; font-weight: 750; letter-spacing: 0.02em; }
   .kb-card-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .kb-card-title a { position: relative; z-index: 2; pointer-events: auto; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .kb-card-title a { position: relative; z-index: 2; pointer-events: auto; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   /* The clip keeps long chips inside the card; its 4px padding, cancelled by the
      negative margin, leaves room for the "your card" avatar ring without moving anything. */
   .kb-card-meta { min-width: 0; min-height: 30px; margin: -4px; padding: 4px; display: flex; align-items: center; gap: 9px; overflow: hidden; }
@@ -224,7 +226,7 @@ export const listsCss = `  .kb-divider {
     color: var(--muted);
     font-weight: 600;
   }
-  .kb-addcard:hover { border-color: color-mix(in srgb, var(--accent) 44%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--text); }
+  @media (hover: hover) { .kb-addcard:hover { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); color: var(--text); } }
   .kb-addcard > svg, .kb-addcol > svg, .kb-btn > svg, .kb-newtile > svg { width: 18px; height: 18px; flex: 0 0 auto; }
   .kb-addcard:focus-visible { outline: 2px solid var(--accent); }
   /* Quiet arrows at the board's edges when more lists lie beyond them. */

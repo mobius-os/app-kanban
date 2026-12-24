@@ -29,5 +29,6 @@ export const sheetCss = `  .kb-scrim {
   .kb-inline-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .kb-inline-field .kb-input { flex: 1 1 auto; min-width: 0; }
   .kb-inline-field .kb-btn { flex: 0 0 auto; }
+  .kb-sheet-done { align-self: flex-end; }
   .kb-sheet h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 `

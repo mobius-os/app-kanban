@@ -60,7 +60,7 @@ export const homeCss = `  /* Boards home */
     font-size: 14px;
     font-weight: 500;
   }
-  .kb-invite-tile { cursor: default; border-color: color-mix(in srgb, var(--accent) 58%, var(--border)); }
+  .kb-invite-tile { cursor: default; border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); }
   .kb-invite-tile .kb-tile-title { padding-right: 0; }
   .kb-invite-tile .kb-composer-row { margin-top: auto; }
   .kb-join-tile .kb-tile-title { padding-right: 0; }

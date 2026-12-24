@@ -165,7 +165,7 @@ export function ShareSheet({ boardId, share, members, onMembersChange, onRefresh
             {notice.text}
           </div>
         )}
-        <button className="kb-btn kb-btn-primary" onClick={onClose}>Done</button>
+        <button className="kb-btn kb-sheet-done" onClick={onClose}>Done</button>
       </div>
     </>
   )

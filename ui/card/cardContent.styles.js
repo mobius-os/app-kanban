@@ -62,7 +62,7 @@ export const cardContentCss = `  .kb-image-loading {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .kb-notes-display a { position: relative; z-index: 2; pointer-events: auto; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .kb-notes-display a { position: relative; z-index: 2; pointer-events: auto; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .kb-notes-empty { color: var(--muted); }
   .kb-pr-line { min-height: 44px; display: flex; align-items: center; gap: 10px; }
   .kb-section-line { min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -70,7 +70,7 @@ export const cardContentCss = `  .kb-image-loading {
   .kb-pr-link { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px; color: var(--text); text-decoration: none; }
   .kb-pr-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 560; }
   .kb-pr-ref { color: var(--muted); font-size: 12px; }
-  .kb-pr-link:hover .kb-pr-name { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .kb-pr-link:hover .kb-pr-name { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   /* Small icon buttons inside a card section (pull request refresh, add, and
      edit) share one size and one right edge. On touch screens the hit area
      still reaches 44px around the 32px button. */
@@ -86,13 +86,12 @@ export const cardContentCss = `  .kb-image-loading {
   /* The link field and its buttons are one height with one corner radius. */
   .kb-pr-editor { display: flex; align-items: center; gap: 8px; }
   .kb-pr-editor .kb-input { min-width: 0; flex: 1 1 auto; height: 40px; min-height: 40px; padding-block: 0; border-radius: 10px; font-size: 15px; }
-  .kb-pr-editor .kb-btn { height: 40px; min-height: 40px; padding: 0 14px; border-radius: 10px; }
   @media (max-width: 640px) {
-    .kb-pr-editor .kb-input, .kb-pr-editor .kb-btn { height: 44px; min-height: 44px; }
+    .kb-pr-editor .kb-input { height: 44px; min-height: 44px; }
     .kb-pr-editor .kb-input { font-size: 16px; }
   }
   .kb-pr-status { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; }
-  .kb-pr-status-open { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .kb-pr-status-open { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
   .kb-pr-status-draft { background: var(--surface-2); color: var(--muted); }
   .kb-pr-status-unknown { border: 1px dashed var(--border); color: var(--muted); }
   .kb-pr-status-merged { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--kb-success); }

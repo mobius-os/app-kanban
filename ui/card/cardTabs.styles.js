@@ -19,14 +19,15 @@ export const cardTabsCss = `  /* ---- Card tabs: Home | Comments | Activity (Car
   }
   .kb-card-sheet > .kb-card-toolbar, .kb-card-sheet > .kb-card-tabs { flex: 0 0 auto; }
   .kb-card-tabs { display: flex; gap: 6px; margin: 4px calc(-1 * var(--kb-card-pad)) 0; padding: 0 var(--kb-card-pad); border-bottom: 1px solid var(--border); }
-  .kb-card-tab { position: relative; min-height: 44px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border: 0; background: transparent; color: var(--muted); font: 620 14px/1 var(--font); white-space: nowrap; cursor: pointer; }
+  .kb-card-tab { position: relative; min-height: 44px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border: 0; background: transparent; color: var(--muted); font: 600 14px/1 var(--font); white-space: nowrap; cursor: pointer; }
   .kb-card-tab:first-child { margin-left: -10px; }
-  .kb-card-tab:hover, .kb-card-tab[aria-selected="true"] { color: var(--text); }
-  .kb-card-tab:focus-visible { outline-offset: -4px; border-radius: 10px; }
+  .kb-card-tab[aria-selected="true"] { color: var(--text); }
+  @media (hover: hover) { .kb-card-tab:hover { color: var(--text); } }
+  .kb-card-tab:focus-visible { outline-offset: -4px; border-radius: 8px; }
   .kb-card-tab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; background: transparent; transition: background 0.12s ease; }
-  .kb-card-tab[aria-selected="true"]::after { background: var(--accent); }
+  .kb-card-tab[aria-selected="true"]::after { background: var(--text); }
   .kb-card-tab .kb-view-count { font-weight: 650; }
-  .kb-card-tab[aria-selected="true"] .kb-view-count { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+  .kb-card-tab[aria-selected="true"] .kb-view-count { background: color-mix(in srgb, var(--muted) 24%, transparent); color: var(--text); }
   /* The three panels share one box, as tall as the Home tab: Home stays in
      layout while another tab shows (hidden from sight, not removed), and the
      other two are size-contained, so they fill that box and scroll inside it
@@ -76,8 +77,7 @@ export const cardTabsCss = `  /* ---- Card tabs: Home | Comments | Activity (Car
   .kb-comment-composer { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 8px; margin: 0 calc(-1 * var(--kb-card-pad)); padding: 12px var(--kb-card-pad) 0; border-top: 1px solid var(--border); }
   .kb-comment-field { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
   .kb-comment-input { flex: 1 1 auto; min-width: 0; min-height: 40px; max-height: 160px; padding: 9px 12px; resize: none; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; line-height: 1.45; }
-  .kb-comment-send { min-height: 40px; }
-  .kb-mention { color: var(--accent); font-weight: 620; }
+  .kb-mention { color: var(--text); font-weight: 620; }
   .kb-mention.is-you { padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
   .kb-comment-bubble.is-for-you { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); }
   /* Tall enough for the six members the picker shows at most (6 × 44px rows
@@ -91,7 +91,6 @@ export const cardTabsCss = `  /* ---- Card tabs: Home | Comments | Activity (Car
   .kb-mention-copy strong { overflow: hidden; font-size: 13.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
   .kb-mention-copy small { color: var(--muted); font-size: 12px; }
   /* The toolbar's save control: the button appears only with unsaved text. */
-  .kb-save-btn { min-height: 34px; padding-inline: 14px; }
   .kb-saved.kb-saving { opacity: 1; }
   .kb-activity-item.is-change .kb-activity-dot { background: var(--accent); }
   .kb-activity-item.is-assignment .kb-activity-dot { background: var(--kb-success); }
@@ -100,8 +99,8 @@ export const cardTabsCss = `  /* ---- Card tabs: Home | Comments | Activity (Car
   .kb-card-sheet .kb-card-footer { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
   .kb-card-created { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
   /* Done closes a card you are creating. It takes the place of the created date. */
-  .kb-card-sheet .kb-card-done { margin-left: auto; min-height: 40px; padding: 0 18px; }
-  .kb-card-sheet .kb-delete-card { width: auto; min-height: 40px; margin-left: -10px; padding: 0 10px; justify-content: flex-start; border: 0; background: transparent; color: var(--kb-danger); }
+  .kb-card-sheet .kb-card-done { margin-left: auto; }
+  .kb-card-sheet .kb-delete-card { width: auto; margin-left: -10px; padding: 0 10px; justify-content: flex-start; border: 0; background: transparent; color: var(--kb-danger); }
   .kb-card-sheet .kb-delete-card:hover { background: color-mix(in srgb, var(--kb-danger) 10%, transparent); }
   @media (max-width: 640px) {
     .kb-card-sheet { width: calc(100% - 16px); padding: 10px 16px max(16px, env(safe-area-inset-bottom)); }

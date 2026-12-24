@@ -12,7 +12,7 @@ export const chipsCss = `  .kb-swatches { display: flex; flex-wrap: wrap; gap: 1
     cursor: pointer;
     min-height: 44px;
   }
-  .kb-chip.kb-on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .kb-chip.kb-on { border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); background: var(--sel-fill, var(--surface-2)); color: var(--text); font-weight: 600; }
   .kb-chip:disabled { opacity: 0.55; cursor: default; }
   .kb-chip:focus-visible { outline: 2px solid var(--accent); }
 `

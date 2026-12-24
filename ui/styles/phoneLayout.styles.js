@@ -100,16 +100,14 @@ export const phoneLayoutCss = `  @media (max-width: 479px) {
 
 
   /* Filled buttons use the platform fill roles, which keep their labels at AA contrast. */
-  .kb-btn-primary, .kb-card-toolbar-done { background: var(--kb-accent-fill); color: var(--accent-fg); }
+  /* Primary is Möbius's neutral filled button: --btn-fill with a bold --text label and a faint edge. */
+  .kb-btn-primary, .kb-card-toolbar-done { background: var(--btn-fill, var(--surface-2)); border-color: var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent)); color: var(--text); }
   /* Darken the legacy danger fill enough for white labels in dark mode too. */
-  .kb-btn-danger { background: var(--danger-fill, color-mix(in srgb, var(--danger) 75%, #000)); color: var(--accent-fg); }
+  .kb-btn-danger { background: var(--danger-fill, color-mix(in srgb, var(--danger) 75%, #000)); border-color: transparent; color: var(--accent-fg); }
 
   /* Card sheet. */
   .kb-notes-display.kb-notes-empty { min-height: 44px; display: flex; align-items: center; color: var(--muted); }
   .kb-delete-card {
-    width: auto;
-    min-height: 44px;
-    padding-inline: 14px;
     border: 1px solid color-mix(in srgb, var(--kb-danger) 35%, transparent);
     background: transparent;
     color: var(--kb-danger);

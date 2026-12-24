@@ -15,11 +15,8 @@ export const refreshCss = `  /* Strengthen hierarchy without changing status col
   .kb-col-name { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
   .kb-count { padding: 3px 7px; font-size: 14px; font-weight: 650; background: color-mix(in srgb, var(--surface) 68%, var(--surface-2)); }
   .kb-cards { gap: 9px; padding: 3px 10px 8px; }
-  .kb-btn { border-radius: 8px; font-weight: 650; letter-spacing: -0.01em; }
   .kb-iconbtn { border-radius: 8px; }
-  .kb-iconbtn:hover { background: var(--surface-2); color: var(--text); }
   .kb-addcol { width: 230px; border-radius: 14px; border-style: solid; border-width: 1px; background: color-mix(in srgb, var(--surface-2) 45%, transparent); font-weight: 600; }
-  .kb-addcol:hover { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); }
   @media (max-width: 640px) {
     .kb-header { min-height: 64px; padding: 10px 16px 7px; }
     .kb-title, .kb-switcher-button { font-size: 18px; }

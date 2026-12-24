@@ -36,7 +36,7 @@ export const activityAndUndoCss = `  .kb-activity-list { list-style: none; margi
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: color-mix(in srgb, var(--accent) 70%, var(--bg));
+    color: inherit;
     font: 650 13.5px var(--font);
     cursor: pointer;
   }
