@@ -52,6 +52,19 @@ Commands and stdin shapes:
   `labelNames` (shown by `read`) says what each colour means there, such as
   red = Urgent; choose the colour by that meaning.
 - `move-card BOARD_ID`: `{"cardId":"...","toColumnId":"...","beforeCardId":null}`
+- `set-checklist-item BOARD_ID`: `{"cardId":"...","itemId":"...","done":true}`
+- `add-checklist-item BOARD_ID`: `{"cardId":"...","text":"...","itemId":"optional-stable-id","done":false}`
+- `rename-checklist-item BOARD_ID`: `{"cardId":"...","itemId":"...","text":"..."}`
+- `remove-checklist-item BOARD_ID`: `{"cardId":"...","itemId":"..."}`
+
+A card's checklist is its list of `{id, text, done}` items, and the item IDs
+are shown when you read the card. `set-checklist-item` ticks or unticks an
+item. To replace a checklist, remove each old item and add the new ones. An
+add, rename or remove is refused, and nothing is saved, when the card or item is
+missing or the text is blank. Adding an `itemId` that the card already has succeeds only
+as an exact retry, with the same `text` and `done` (false when omitted).
+Otherwise it is refused as a conflict and the item is left as it is: change it
+with `set-checklist-item` or `rename-checklist-item`.
 
 ## Marking a finished task done
 
@@ -92,6 +105,12 @@ neutral note; the link itself always works.
 Use a stable new card ID when retrying an add. An uncertain network response
 can mean the write landed; read before retrying, and reuse the same ID to avoid
 duplicates. Don't use a title alone as an idempotency key.
+
+Give `add-checklist-item` a stable `itemId` too: repeating an add whose item is
+still on the card saves nothing new. If an add was not confirmed and the card
+has no item with that `itemId`, don't retry it on your own. It may have landed
+and been removed since, and a retry would bring it back. Say the add was not
+confirmed and ask.
 
 The helper never queues agent changes invisibly: connection failures are
 reported as not confirmed. Read-only boards are not editable. No sharing,
