@@ -30,7 +30,6 @@ export const smallScreenCss = `  @media (max-width: 640px) {
     }
     .kb-assignee-mobile-head { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px 2px 8px; }
     .kb-assignee-mobile-head > strong { font-size: 14px; font-weight: 700; }
-    .kb-assignee-mobile-head .kb-btn { min-height: 40px; padding-inline: 10px; }
     .kb-assignee-search { min-height: 44px; }
     .kb-assignee-search > input { font-size: 16px; }
     .kb-assignee-option { min-height: 48px; }

@@ -62,8 +62,8 @@ export const cardSectionsCss = `  /* ---- Card sheet: status pill, details row, 
   .kb-menu-heading { padding: 6px 10px 4px; color: var(--muted); font-size: 13px; font-weight: 620; letter-spacing: -0.005em; }
   .kb-menu-separator { height: 1px; margin: 4px 6px; background: var(--border); }
   .kb-popover-menu > .kb-menu-danger, .kb-quiet-action.kb-menu-danger { color: var(--kb-danger); }
-  .kb-menu-date { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: var(--muted); font-size: 13px; }
-  .kb-menu-date input { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: 15px var(--font); color-scheme: light dark; }
+  .kb-menu-date { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; color: var(--muted); font-size: 13px; }
+  .kb-menu-date input { flex: 0 1 auto; width: auto; max-width: 180px; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); color: var(--text); font: 15px var(--font); color-scheme: light dark; }
   /* The title's focus ring reaches 4px below its box; 10px keeps it off the chips. */
   .kb-detail-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 16px; }
   .kb-detail-chips > .kb-chip-wrap, .kb-detail-chips .kb-assignee-picker { margin: 0; }
@@ -130,7 +130,6 @@ export const cardSectionsCss = `  /* ---- Card sheet: status pill, details row, 
   .kb-notes-conflict { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--kb-warning) 45%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--kb-warning) 9%, transparent); }
   .kb-notes-conflict p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
   .kb-notes-conflict-actions { display: flex; justify-content: flex-end; gap: 8px; }
-  .kb-notes-conflict-actions .kb-btn { min-height: 40px; }
   .kb-section .kb-checklist { gap: 2px; }
   .kb-check-delete { opacity: 0; transition: opacity 0.15s ease; }
   .kb-check-item:hover .kb-check-delete, .kb-check-delete:focus-visible { opacity: 1; }

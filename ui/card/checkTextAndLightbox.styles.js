@@ -6,7 +6,7 @@ export const checkTextAndLightboxCss = `  .kb-check-text { min-width: 0; padding
   .kb-lightbox-scrim { z-index: 70; background: rgba(0,0,0,.72); }
   .kb-lightbox { position: fixed; inset: 6vh 6vw; z-index: 71; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
   .kb-lightbox-image { max-width: 100%; max-height: 82vh; object-fit: contain; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
-  .kb-lightbox-close { align-self: flex-end; }
+  .kb-lightbox-close { align-self: flex-end; background: var(--surface); }
   .kb-lightbox-caption { color: white; font-size: 12px; }
 
 `

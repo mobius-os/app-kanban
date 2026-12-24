@@ -86,9 +86,8 @@ export const cardContentCss = `  .kb-image-loading {
   /* The link field and its buttons are one height with one corner radius. */
   .kb-pr-editor { display: flex; align-items: center; gap: 8px; }
   .kb-pr-editor .kb-input { min-width: 0; flex: 1 1 auto; height: 40px; min-height: 40px; padding-block: 0; border-radius: 10px; font-size: 15px; }
-  .kb-pr-editor .kb-btn { height: 40px; min-height: 40px; padding: 0 14px; border-radius: 10px; }
   @media (max-width: 640px) {
-    .kb-pr-editor .kb-input, .kb-pr-editor .kb-btn { height: 44px; min-height: 44px; }
+    .kb-pr-editor .kb-input { height: 44px; min-height: 44px; }
     .kb-pr-editor .kb-input { font-size: 16px; }
   }
   .kb-pr-status { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; }

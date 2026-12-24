@@ -89,9 +89,11 @@ export const listsCss = `  .kb-divider {
     justify-content: center;
     width: 44px;
     height: 44px;
+    padding: 4px; /* a 44px tap; the drawn box (hover fill) is the 36px content box */
     border: none;
     border-radius: 10px;
     background: transparent;
+    background-clip: content-box;
     color: var(--muted);
     cursor: pointer;
     flex: 0 0 auto;

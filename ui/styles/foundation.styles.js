@@ -1,7 +1,6 @@
 // Reset, colour tokens, the app root, the loading state and focus rings.
 export const foundationCss = `
 .kb-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; color: var(--muted); font-size: 12px; }
-.kb-recovery .kb-btn { min-height: 44px; }
 
   * { box-sizing: border-box; }
   /* Like the Möbius shell, Kanban keeps scrollbars out of the interface:
