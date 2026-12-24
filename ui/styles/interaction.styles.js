@@ -10,10 +10,10 @@ export const interactionCss = `  @keyframes kb-column-enter {
   @media (hover: hover) and (pointer: fine) {
     .kb-switcher-button:hover,
     .kb-iconbtn:hover,
-    .kb-filter-label-btn:hover,
     .kb-addcard:hover,
     .kb-btn-quiet:hover { background: var(--surface-2); color: var(--text); }
     .kb-switcher-row:hover { background: var(--surface-2); }
+    .kb-filter-label-btn:not(.kb-on):hover { color: var(--text); }
     .kb-assignee-trigger:not(:disabled):hover,
     .kb-assignee-option:hover,
     .kb-check-item:hover { background: var(--surface-2); }

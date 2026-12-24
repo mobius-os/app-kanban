@@ -26,16 +26,17 @@ export const listsCss = `  .kb-divider {
     flex-wrap: wrap;
   }
   .kb-filter-input { flex: 1 1 220px; min-width: 120px; }
-  .kb-filter-label-btn { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 44px; padding: 0 11px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--muted); font: 550 12px var(--font); cursor: pointer; }
+  .kb-filter-label-btn { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 36px; padding: 0 14px 0 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: 600 14px var(--font); cursor: pointer; position: relative; }
+  @media (any-pointer: coarse) { .kb-filter-label-btn::after { content: ""; position: absolute; inset: -5px 0; } }
   .kb-filter-label-btn .kb-filter-dot { width: 10px; height: 10px; }
-  .kb-filter-label-btn.kb-on { background: var(--sel-fill, var(--surface-2)); border-color: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); color: var(--text); font-weight: 650; }
+  .kb-filter-label-btn.kb-on { background: var(--text); border-color: var(--text); color: var(--bg); }
   .kb-field-label { font-size: 12px; font-weight: 600; color: var(--muted); }
   .kb-join-cancel { align-self: flex-start; }
   .kb-load-error { width: min(100% - 32px, 680px); margin: 20px auto; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
   .kb-load-error h2 { font-size: 18px; margin: 0 0 8px; }
   .kb-load-error p { color: var(--muted); font-size: 14px; line-height: 1.5; }
 
-  .kb-filter-labels { display: flex; align-items: center; gap: 6px; overflow-x: auto; flex: 0 1 auto; }
+  .kb-filter-labels { display: flex; align-items: center; gap: 8px; margin: -5px -4px; padding: 5px 4px; overflow-x: auto; flex: 0 1 auto; }
   .kb-filter-label-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .kb-filter-dot { width: 16px; height: 16px; border-radius: 999px; display: block; }
   .kb-filter-dot.kb-none { background: var(--surface-2); border: 1px solid var(--border); position: relative; }
