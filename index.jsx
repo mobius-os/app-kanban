@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { Alert, AppShell, Button, ErrorState, LoadingState } from '@mobius/ui'
 import { CSS } from './theme.js'
 import { listBoards, listBoardsWithStatus, includeSharedBoards, createBoard, loadUi, migrateLegacy, saveLastBoardId, seedFirstBoard } from './storage.js'
 import { deleteBoard, resumeBoardCleanups } from './boardDeletion.js'
@@ -47,13 +48,16 @@ function useAppVisible() {
   return visible
 }
 
-function LoadingBoards() {
-  return (
-    <div className="kb-loading" role="status" aria-live="polite">
-      <span className="kb-loading-spinner" aria-hidden="true" />
-      <span>Loading boards…</span>
-    </div>
-  )
+const LoadingBoards = () => <LoadingState className="kb-loading" label="Loading boards…" />
+
+// With boards on screen a failed refresh is a message above them; without any
+// it is the whole view.
+function BoardsLoadError({ hasBoards, onRetry }) {
+  const title = 'Boards couldn’t be loaded'
+  if (!hasBoards) return <ErrorState className="kb-load-error" title={title} onRetry={onRetry}>We couldn’t read your boards. Try again to load them.</ErrorState>
+  return <Alert className="kb-load-error" tone="danger" title={title} actions={<Button size="sm" onClick={onRetry}>Try again</Button>}>
+    Your last loaded boards are still here. Try refreshing the list.
+  </Alert>
 }
 
 export default function App({ appId, token }) {
@@ -394,21 +398,14 @@ export default function App({ appId, token }) {
   }, [openId])
 
   return (
-    <div className="kb-root">
+    <AppShell className="kb-root" width="wide" bodyClassName="kb-body">
       <style>{CSS}</style>
-      {resolved && directoryUnavailable && !online && <section className="kb-load-error" role="status">
-        <h2>No boards are available offline yet</h2>
-        <p>Reconnect to load your boards.</p>
-      </section>}
-      {resolved && loadError && !(directoryUnavailable && !online) && <section className="kb-load-error" role="alert">
-        <h2>Boards couldn’t be loaded</h2>
-        <p>{boards ? 'Your last loaded boards are still here. Try refreshing the list.' : 'We couldn’t read your boards. Try again to load them.'}</p>
-        <button className="kb-btn kb-btn-primary" onClick={() => {
-          setLoadError(false)
-          if (boards === null) { setResolved(false); setLoadAttempt(attempt => attempt + 1) }
-          else refresh()
-        }}>Try again</button>
-      </section>}
+      {resolved && directoryUnavailable && !online && <Alert className="kb-load-error" title="No boards are available offline yet">Reconnect to load your boards.</Alert>}
+      {resolved && loadError && !(directoryUnavailable && !online) && <BoardsLoadError hasBoards={Boolean(boards)} onRetry={() => {
+        setLoadError(false)
+        if (boards === null) { setResolved(false); setLoadAttempt(attempt => attempt + 1) }
+        else refresh()
+      }} />}
       {!resolved ? <LoadingBoards /> : openId ? (
         <Board
           key={openId}
@@ -440,6 +437,6 @@ export default function App({ appId, token }) {
           onJoin={onJoin}
         />
       ) : null}
-    </div>
+    </AppShell>
   )
 }

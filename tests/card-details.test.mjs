@@ -369,9 +369,9 @@ test('the pull request heading holds refresh and add, and every button in the se
   assert.equal(section.match(/className="kb-iconbtn kb-section-icon/g).length, 3, 'refresh, add, and edit share one button class')
   assert.ok(section.indexOf('{adding && form(\'Add\')}') < section.indexOf('{visible.map('), 'the add form opens under the heading')
   assert.match(theme, /\.kb-iconbtn\.kb-section-icon \{[^}]*width: 32px; height: 32px;/)
-  assert.match(theme, /\.kb-pr-editor \.kb-input \{[^}]*height: 40px; min-height: 40px;[^}]*border-radius: 10px;/, 'the shared 44px field minimum must not make the link field taller than its buttons')
-  // Its buttons take the one button size (owner's choice, 2026-12-24), so the field no longer sets theirs.
-  assert.doesNotMatch(theme, /\.kb-pr-editor \.kb-btn \{/)
+  assert.match(theme, /\.kb-pr-editor \.kb-input \{[^}]*height: 36px; min-height: 36px;/, 'the shared 44px field minimum must not make the link field taller than its buttons')
+  // Its buttons take the kit's one button size, so the field does not set theirs.
+  assert.doesNotMatch(theme, /\.kb-pr-editor \.(kb|m)-btn \{/)
 })
 
 test('Kanban hides scrollbars like the Möbius shell and never styles a scrollbar track', async () => {

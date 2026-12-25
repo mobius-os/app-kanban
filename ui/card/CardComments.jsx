@@ -1,6 +1,7 @@
 // The open card’s Comments tab.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Chat } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, Textarea } from '@mobius/ui'
 import { MAX_COMMENT_CHARS, mentionNames, mentionParts, mentionQuery, newCommentId } from '../../comments.js'
 import { LinkifiedText } from '../text/LinkifiedText.jsx'
 import { DelayedSpinner } from './CardSection.jsx'
@@ -148,7 +149,7 @@ export function CardComments({ card, comments, status, canWrite, posting, postEr
             </span>
           </button>)}
         </div>}
-        <textarea
+        <Textarea
           ref={inputRef}
           className="kb-comment-input"
           rows={1}
@@ -162,9 +163,9 @@ export function CardComments({ card, comments, status, canWrite, posting, postEr
           onKeyDown={composerKeys}
         />
       </div>
-      <button type="button" className="kb-btn kb-btn-primary kb-comment-send" disabled={posting || !draft.trim()} onClick={post}>
+      <Button className="kb-comment-send" disabled={posting || !draft.trim()} onClick={post}>
         {posting ? 'Posting…' : 'Comment'}
-      </button>
+      </Button>
     </div>}
     {postError && <p className="kb-attachment-error" role="alert">{postError}</p>}
   </section>
