@@ -13,6 +13,13 @@ test('long lists scroll instead of compressing card content', () => {
 test('horizontal board movement stays free instead of snapping to lists', () => {
   assert.doesNotMatch(CSS, /scroll-snap-(?:type|align)/)
 })
+test('a folded list shows one number that fits its strip, and its label still gives the total', () => {
+  const folded = lane.slice(lane.indexOf('if (listIsFolded('), lane.indexOf('const cardNodes'))
+  const open = lane.slice(lane.indexOf('const cardNodes'))
+  assert.match(folded, /<span className="kb-count">\{cards\.length\}<\/span>/)
+  assert.match(folded, /aria-label=\{`Open list \$\{col\.name\}, \$\{narrowed \? `\$\{cards\.length\} of ` : ''\}\$\{allCards\.length\} card/)
+  assert.match(open, /<span className="kb-count">\{narrowed \? `\$\{cards\.length\}\/\$\{allCards\.length\}` : allCards\.length\}<\/span>/, 'an open list has room for both numbers')
+})
 test('mobile list navigation changes the viewport, not the board data', () => {
   const nav = listBar.slice(listBar.indexOf('<nav className="kb-list-nav"'), listBar.indexOf('</nav>') + 6)
   assert.match(nav, /scrollIntoView/)
