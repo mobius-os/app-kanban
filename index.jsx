@@ -7,8 +7,10 @@ import { sharingFromBoards } from './publication.js'
 import { createBoardLoadCoordinator } from './request-guard.js'
 import { appVisible, onAppVisibilityChange } from './visibility.js'
 import { parseMentionIntent } from './comments.js'
+import { parseOpenIntent } from './cardFromChat.js'
 import Home from './ui/Home.jsx'
 import Board from './ui/Board.jsx'
+import MakeCard from './ui/MakeCard.jsx'
 
 // Invitations only render on the home view and arrive rarely, so they are
 // fetched on entering home and then at this slow cadence while it stays shown.
@@ -56,7 +58,19 @@ function LoadingBoards() {
   )
 }
 
-export default function App({ appId, token }) {
+// A component the app adds to Möbius's screens (mobius.json `contributes`)
+// is drawn by this same module in its own frame.
+export const appBlockSessions = true
+
+export default function App({ appId, token, blockSession }) {
+  configureSync(token, appId)
+  if (blockSession?.features?.includes('component-v1')) {
+    return <MakeCard appId={appId} session={blockSession} readBoardDirectory={readBoardDirectory} />
+  }
+  return <Kanban appId={appId} token={token} />
+}
+
+function Kanban({ appId, token }) {
   const [boards, setBoards] = useState(null)
   const [shareMap, setShareMap] = useState({ byBoard: {} })
   const [invitations, setInvitations] = useState([])
@@ -69,6 +83,7 @@ export default function App({ appId, token }) {
   // A tapped mention notification: its board and card, until the boards are known.
   const [mentionTarget, setMentionTarget] = useState(null)
   const [cardRequest, setCardRequest] = useState(null)
+  const [openTarget, setOpenTarget] = useState(null)
   const visible = useAppVisible()
   const navRef = useRef(null)
   // The current history entry owns its board destination independently from
@@ -80,8 +95,6 @@ export default function App({ appId, token }) {
   const readySignalled = useRef(false)
   const boardLoadCoordinatorRef = useRef(null)
   if (!boardLoadCoordinatorRef.current) boardLoadCoordinatorRef.current = createBoardLoadCoordinator()
-
-  configureSync(token, appId)
 
   const refreshInvitations = useCallback(async () => {
     try {
@@ -307,10 +320,12 @@ export default function App({ appId, token }) {
       if (event.source !== window.parent || event.data?.type !== 'moebius:app-intent') return
       const target = parseMentionIntent(event.data.intent)
       if (target) setMentionTarget(target)
+      const opened = parseOpenIntent(event.data.intent)
+      if (opened) { setOpenTarget(opened); refresh() }
     }
     window.addEventListener('message', onIntent)
     return () => window.removeEventListener('message', onIntent)
-  }, [])
+  }, [refresh])
   useEffect(() => {
     if (!mentionTarget || !resolved) return
     const boardId = Object.keys(shareMap.byBoard).find(id => shareMap.byBoard[id]?.oid === mentionTarget.oid)
@@ -319,6 +334,13 @@ export default function App({ appId, token }) {
     setCardRequest({ boardId, cardId: mentionTarget.cardId })
     if (openId !== boardId) openBoard(boardId)
   }, [mentionTarget, resolved, shareMap, openId, openBoard])
+  // "Open card" or "Open board" after making a card from a chat.
+  useEffect(() => {
+    if (!openTarget || !resolved || !boards?.some(board => board.id === openTarget.boardId)) return
+    setOpenTarget(null)
+    if (openTarget.cardId) setCardRequest({ boardId: openTarget.boardId, cardId: openTarget.cardId, tab: 'home' })
+    if (openId !== openTarget.boardId) openBoard(openTarget.boardId)
+  }, [openTarget, resolved, boards, openId, openBoard])
 
   const cardRequestHandled = useCallback(() => setCardRequest(null), [])
 

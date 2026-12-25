@@ -357,7 +357,8 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.match(readSource('ui/card/AssigneePicker.jsx'), /function AssigneePicker/)
   assert.match(readSource('ui/card/AssigneePicker.jsx'), />Assign to me</)
   assert.match(readSource('ui/card/AssigneePicker.jsx'), /placeholder=\{share \? 'Search people…' : 'Search or enter a name…'\}/)
-  assert.doesNotMatch(allUiSource(), /<select/)
+  // The board's own controls; the "Make a card" form a chat draws (ui/MakeCard.jsx) picks its board and list with plain selects.
+  assert.doesNotMatch(allUiSource().replace(readSource('ui/MakeCard.jsx'), ''), /<select/)
   assert.match(readSource('ui/header/BoardHeader.jsx'), /<BoardPresence members=\{displayMembers\}/)
   assert.match(readSource('ui/share/ShareSheet.jsx'), /await onRefreshMembers\?\.\(\)/)
   // Board cards read like the open card: title, the start of the description, one attachment, then details.

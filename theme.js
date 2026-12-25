@@ -26,6 +26,7 @@ import { activityAndUndoCss } from './ui/card/activityAndUndo.styles.js'
 import { cardSectionsCss } from './ui/card/cardSections.styles.js'
 import { cardTabsCss } from './ui/card/cardTabs.styles.js'
 import { listMenuAndDragCss } from './ui/lists/listMenuAndDrag.styles.js'
+import { makeCardCss } from './ui/makeCard.styles.js'
 
 export const CSS = [
   foundationCss,
@@ -53,4 +54,5 @@ export const CSS = [
   cardSectionsCss,
   cardTabsCss,
   listMenuAndDragCss,
+  makeCardCss,
 ].join('')

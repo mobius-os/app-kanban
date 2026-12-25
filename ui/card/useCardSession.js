@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useModalFocus } from '../modalFocus.js'
 import { markMentionsRead } from '../../sync.js'
 import { uid } from '../../storage.js'
+import { blankCard } from '../../domain.js'
 
 export function useCardSession({ boardId, board, share, cardRequest, onCardRequestHandled, myMentions, setMyMentions }) {
   const [openCardId, setOpenCardId] = useState(null)
@@ -18,7 +19,7 @@ export function useCardSession({ boardId, board, share, cardRequest, onCardReque
   const lightboxRef = useModalFocus(Boolean(previewAttachment), () => setPreviewAttachment(null))
   const [confirmDeleteCard, setConfirmDeleteCard] = useState(false)
   const [cardTab, setCardTab] = useState('home')
-  // The tab a mention notification asked for; any other open starts on Home.
+  // The tab a requested card asked for; any other open starts on Home.
   const requestedTabRef = useRef(null)
   const handledCardRequestRef = useRef(null)
   // An upload finishes after the draft may have been edited; the save that
@@ -39,15 +40,17 @@ export function useCardSession({ boardId, board, share, cardRequest, onCardReque
     const timer = setTimeout(() => setAttachNotice(null), 6000)
     return () => clearTimeout(timer)
   }, [attachNotice])
-  // A mention notification's card opens on its Comments tab once the board has it.
+  // A requested card opens once the board has it: a mention notification's
+  // on its Comments tab, one just made from a chat on its first tab.
   useEffect(() => {
     if (!cardRequest || handledCardRequestRef.current === cardRequest || !board?.cards?.[cardRequest.cardId]) return
     handledCardRequestRef.current = cardRequest
     // One-shot: the App forgets it, so coming back to this board never replays it.
     onCardRequestHandled?.()
     setDraftCard(null)
-    if (openCardId === cardRequest.cardId) { setCardTab('comments'); return }
-    requestedTabRef.current = 'comments'
+    const tab = cardRequest.tab || 'comments'
+    if (openCardId === cardRequest.cardId) { setCardTab(tab); return }
+    requestedTabRef.current = tab
     setOpenCardId(cardRequest.cardId)
   }, [cardRequest, board, openCardId, onCardRequestHandled])
   // Seeing a card's comments clears its @ badge, here and on this owner's other devices.
@@ -64,7 +67,7 @@ export function useCardSession({ boardId, board, share, cardRequest, onCardReque
   const cardDeleteConfirmRef = useModalFocus(confirmDeleteCard, closeDeleteCardConfirm)
 
   const addCard = colId => {
-    const card = { id: uid(), title: '', notes: '', pullRequestUrl: '', pullRequestUrls: [], label: 'none', due: '', checklist: [], attachments: [], assignee: '', assigneeHost: '', createdAt: new Date().toISOString() }
+    const card = blankCard(uid())
     setDraftCard({ boardId, columnId: colId, card })
     setNewCardId(card.id)
     setOpenCardId(card.id)
