@@ -74,7 +74,7 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
       const [{ listing, map, boards }, ui] = await Promise.all([readBoardDirectory(), loadUi()])
       const canStart = boards.length === 0 && listing.complete && listing.source === 'server'
       setDirectory({ boards, byBoard: map.byBoard, lastBoardId: ui.lastBoardId, canStart })
-      setBoardId(current => current || defaultBoardId(boards, map.byBoard, ui.lastBoardId, window.mobius?.online !== false))
+      setBoardId(current => boards.some(entry => entry.id === current) ? current : defaultBoardId(boards, map.byBoard, ui.lastBoardId, window.mobius?.online !== false))
     } catch {
       setLoadFailed(true)
     }
