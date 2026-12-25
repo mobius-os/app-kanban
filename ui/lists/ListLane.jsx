@@ -24,11 +24,12 @@ export function ListLane({ col, columnIndex, board, access, view, drags, lists, 
       aria-label={`${col.name}, folded`}
       onPointerDown={event => startColumnDrag(event, col.id)}
     >
-      <button type="button" className="kb-col-unfold" aria-label={`Open list ${col.name}, ${allCards.length} card${allCards.length === 1 ? '' : 's'}`}
+      <button type="button" className="kb-col-unfold" aria-label={`Open list ${col.name}, ${narrowed ? `${cards.length} of ` : ''}${allCards.length} card${allCards.length === 1 ? '' : 's'}`}
         title={`Open ${col.name}`} onClick={() => setListFolded(col.id, false)}>
         <span className="kb-col-status" aria-hidden="true" style={{ background: col.color ? (LABELS[col.color] || 'var(--muted)') : 'var(--muted)' }} />
         <span className="kb-col-folded-name">{col.name}</span>
-        <span className="kb-count">{narrowed ? `${cards.length}/${allCards.length}` : allCards.length}</span>
+        {/* Only the cards that match: "97/206" is wider than the folded list. */}
+        <span className="kb-count">{cards.length}</span>
       </button>
     </section>
   )
