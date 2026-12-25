@@ -53,6 +53,11 @@ function backLink(origin, item) {
   return chatId && /^https?:\/\/[^/\s]+$/u.test(String(origin || '')) ? `Chat: ${origin}/shell/?chat=${encodeURIComponent(chatId)}` : ''
 }
 
+const roomForText = link => MAX_NOTES_CHARS - (link ? link.length + 2 : 0)
+
+// Whether the text is longer than a card's description can hold.
+export const isClipped = (item, origin) => (item.text || '').length > roomForText(backLink(origin, item))
+
 // The card's notes: the whole text, then the link back, within the longest
 // description a board keeps.
 export function cardNotes(item, origin) {
@@ -61,7 +66,7 @@ export function cardNotes(item, origin) {
   const text = item.text || ''
   if (!text) return link
   const tail = link ? `\n\n${link}` : ''
-  const room = MAX_NOTES_CHARS - tail.length
+  const room = roomForText(link)
   const body = text.length <= room ? text : `${text.slice(0, room - 1).replace(/[\ud800-\udbff]$/u, '')}…`
   return body + tail
 }

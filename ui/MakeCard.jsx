@@ -5,13 +5,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CSS } from '../theme.js'
 import { boardAccess } from '../domain.js'
 import { createBoardRepository } from '../boardRepository.js'
-import { loadUi, seedFirstBoard, uid } from '../storage.js'
+import { loadUi, migrateLegacy, seedFirstBoard, uid } from '../storage.js'
 import { recoverMemberships } from '../sync.js'
-import { addCardOperation, cardNotes, defaultBoardId, openIntent, readItem, suggestTitle, writeCard } from '../cardFromChat.js'
+import { addCardOperation, cardNotes, defaultBoardId, isClipped, openIntent, readItem, suggestTitle, writeCard } from '../cardFromChat.js'
 
 const NOTES_SAY = {
-  message: 'Notes: the whole reply',
-  chat: 'Notes: a link to this chat',
+  message: 'Description: the whole reply',
+  chat: 'Description: a link to this chat',
 }
 
 function useOnline() {
@@ -43,6 +43,7 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
   const item = useMemo(() => readItem(session.data?.data?.item), [session])
   const online = useOnline()
   const root = useRef(null)
+  const openButton = useRef(null)
   const cardId = useRef(uid())
   const busy = useRef(false)
   const [directory, setDirectory] = useState(null)
@@ -63,7 +64,9 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
     observer.observe(root.current)
     return () => observer.disconnect()
   }, [report])
-  const close = () => report({ done: true })
+  const close = () => { if (!busy.current || phase.kind === 'done') report({ done: true }) }
+  // The pressed button is gone once the card is made; the keyboard moves on.
+  useEffect(() => { if (phase.kind === 'done') openButton.current?.focus() }, [phase.kind])
 
   const load = useCallback(async () => {
     setLoadFailed(false)
@@ -99,6 +102,7 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
       if (starting) {
         // As on the app's first launch: a joined board found now means this
         // owner is not without boards, so let them choose instead of seeding.
+        await migrateLegacy()
         if (await recoverMemberships().catch(() => null)) { busy.current = false; setPhase({ kind: 'form' }); setAttempt(n => n + 1); return }
         const { listing, boards } = await readBoardDirectory()
         if (boards.length || !listing.complete || listing.source !== 'server') { busy.current = false; setPhase({ kind: 'form' }); setAttempt(n => n + 1); return }
@@ -113,6 +117,8 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
     } catch (error) {
       // The card keeps its id, so trying again never makes a second one.
       busy.current = false
+      // A board or list deleted meanwhile leaves the choice.
+      if (['missing-board', 'missing-column'].includes(error?.code)) setAttempt(n => n + 1)
       setPhase({ kind: 'error', message: String(error?.message || 'The card could not be made.') })
     }
   }
@@ -123,29 +129,24 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
     close()
   }
 
+  const closeButton = <button type="button" className="kb-btn kb-btn-quiet kb-mc-btn" onClick={close}>Close</button>
   let body
   if (!item) {
-    body = <p className="kb-mc-note" role="status">There is nothing here to make a card from.</p>
+    body = <div className="kb-mc-actions"><p className="kb-mc-note">There is nothing here to make a card from.</p>{closeButton}</div>
   } else if (phase.kind === 'done') {
-    body = <>
-      <p className="kb-mc-status" role="status">
-        {phase.status === 'saved'
-          ? <>Card added to <strong>{phase.boardTitle}</strong>{phase.listName ? <> · {phase.listName}</> : null}.</>
-          : <>Card saved on this device. It joins <strong>{phase.boardTitle}</strong> when Kanban syncs.</>}
-      </p>
-      <div className="kb-mc-actions">
-        <button type="button" className="kb-btn kb-btn-primary kb-mc-btn" onClick={() => open(true)}>Open card</button>
-        <button type="button" className="kb-btn kb-mc-btn kb-mc-secondary" onClick={() => open(false)}>Open board</button>
-        <button type="button" className="kb-btn kb-btn-quiet kb-mc-btn" onClick={close}>Close</button>
-      </div>
-    </>
+    body = <div className="kb-mc-actions">
+      <button type="button" className="kb-btn kb-btn-primary kb-mc-btn" ref={openButton} onClick={() => open(true)}>Open card</button>
+      <button type="button" className="kb-btn kb-mc-btn kb-mc-secondary" onClick={() => open(false)}>Open board</button>
+      {closeButton}
+    </div>
   } else if (loadFailed) {
     body = <div className="kb-mc-actions">
       <p className="kb-mc-note" role="alert">Your boards couldn’t be loaded.</p>
       <button type="button" className="kb-btn kb-mc-btn kb-mc-secondary" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+      {closeButton}
     </div>
   } else if (!directory) {
-    body = <p className="kb-mc-note" role="status"><span className="kb-loading-spinner kb-mc-spinner" aria-hidden="true" />Loading boards…</p>
+    body = <div className="kb-mc-actions"><p className="kb-mc-note"><span className="kb-loading-spinner kb-mc-spinner" aria-hidden="true" />Loading boards…</p>{closeButton}</div>
   } else {
     const noBoards = directory.boards.length === 0
     const viewOnly = !noBoards && !directory.boards.some(entry => boardAccess(directory.byBoard[entry.id] || null, online).canWrite)
@@ -180,18 +181,25 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
           </label>
         </div>}
       {viewOnly ? <p className="kb-mc-note">These boards are view only here, so a card can’t be added.</p> : null}
+      {!viewOnly && board && !access.canWrite ? <p className="kb-mc-note">{access.status}.</p> : null}
       {boardId && lists.failed ? <p className="kb-mc-note" role="alert">This board couldn’t be read. <button type="button" className="kb-mc-link" onClick={() => setAttempt(n => n + 1)}>Try again</button></p> : null}
       {phase.kind === 'error' ? <p className="kb-mc-note kb-mc-error" role="alert">{phase.message}</p> : null}
       <div className="kb-mc-actions">
         <button type="submit" className="kb-btn kb-btn-primary kb-mc-btn" disabled={!ready}>{phase.kind === 'saving' ? 'Making…' : 'Make card'}</button>
-        <button type="button" className="kb-btn kb-btn-quiet kb-mc-btn" onClick={close}>Cancel</button>
-        <span className="kb-mc-note kb-mc-hint">{NOTES_SAY[item.kind] || ''}</span>
+        <button type="button" className="kb-btn kb-btn-quiet kb-mc-btn" onClick={close} disabled={phase.kind === 'saving'}>Cancel</button>
+        <span className="kb-mc-note kb-mc-hint">{isClipped(item, window.location.origin) ? 'Description: the start of this reply, which is too long to fit whole' : NOTES_SAY[item.kind] || ''}</span>
       </div>
     </form>
   }
 
   return <div ref={root} className="kb-mc" onKeyDown={event => { if (event.key === 'Escape') close() }}>
     <style>{CSS}</style>
+    {/* Always here, so a screen reader hears it change. */}
+    <p className="kb-mc-status" role="status">
+      {phase.kind !== 'done' ? null : phase.status === 'saved'
+        ? <>Card added to <strong>{phase.boardTitle}</strong>{phase.listName ? <> · {phase.listName}</> : null}.</>
+        : <>Card saved on this device. It joins <strong>{phase.boardTitle}</strong> when Kanban syncs.</>}
+    </p>
     {body}
   </div>
 }

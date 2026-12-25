@@ -6,7 +6,7 @@ import { createServer, createDevice } from './storage-runtime.mjs'
 import { activityPath, MAX_NOTES_CHARS } from '../activity.js'
 import { createBoardRepository, replayOutcomeForBoardError } from '../boardRepository.js'
 import { readPendingBoardOps, replayPendingBoardOps } from '../pendingOps.js'
-import { addCardOperation, cardNotes, defaultBoardId, openIntent, parseOpenIntent, readItem, suggestTitle, writeCard } from '../cardFromChat.js'
+import { addCardOperation, cardNotes, defaultBoardId, isClipped, openIntent, parseOpenIntent, readItem, suggestTitle, writeCard } from '../cardFromChat.js'
 
 const board = () => ({ v: 1, id: 'b1', title: 'Errands', createdAt: '2026-01-01T00:00:00.000Z',
   columns: [{ id: 'todo', name: 'To do', color: null, cardIds: [] }, { id: 'done', name: 'Done', color: 'green', cardIds: [] }], cards: {} })
@@ -114,6 +114,8 @@ test('notes hold the whole text and a link back to the chat, within a board desc
   assert.equal(cardNotes(readItem({ kind: 'chat', id: 'c1', name: 'Trip' }), origin), 'Chat: https://home.example/shell/?chat=c1')
   assert.equal(cardNotes(readItem({ kind: 'message', text: 'Hi', chatId: 'c1' }), 'null'), 'Hi')
   const huge = cardNotes(readItem({ kind: 'message', text: '😀'.repeat(MAX_NOTES_CHARS), chatId: 'c1' }), origin)
+  assert.equal(isClipped(readItem({ kind: 'message', text: 'Hi', chatId: 'c1' }), origin), false)
+  assert.equal(isClipped(readItem({ kind: 'message', text: 'a'.repeat(MAX_NOTES_CHARS), chatId: 'c1' }), origin), true)
   assert.ok(huge.length <= MAX_NOTES_CHARS && huge.endsWith('/shell/?chat=c1') && !/[\ud800-\udbff]…/u.test(huge))
 })
 

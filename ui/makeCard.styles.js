@@ -15,6 +15,7 @@ export const makeCardCss = `  /* "Make a card" in a chat (ui/MakeCard.jsx): no c
   .kb-mc .kb-mc-secondary { background: var(--surface-2); color: var(--text); }
   .kb-mc-note, .kb-mc-status { margin: 0; color: var(--muted); font-size: 12.5px; }
   .kb-mc-status { color: var(--text); font-size: 14px; }
+  .kb-mc-status:empty { margin-bottom: -8px; }
   .kb-mc-status strong { font-weight: 650; }
   .kb-mc-error { color: var(--kb-danger); }
   .kb-mc-hint { flex: 1 1 140px; min-width: 0; }
