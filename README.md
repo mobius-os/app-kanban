@@ -19,6 +19,8 @@ A clean, mobile-first kanban board for Möbius.
   records only that the description changed, or a completion whose line it adds.
 - A copy button on the card sheet puts the card's title and full description on
   the clipboard as Markdown, ready to paste into a chat.
+- **Make a card** in a chat: from the "…" menu under a reply, or a chat's menu in
+  the sidebar. Pick the board and list, and it links back to the chat.
 - Comments on every card, folded to one line above Activity like Activity
   itself. They are kept beside the board like a long description: on a shared
   board the host stamps who said what and when, records a matching activity

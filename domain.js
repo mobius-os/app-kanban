@@ -105,6 +105,13 @@ export function dueDateStatus(due, today = new Date()) {
 // screenshot is the whole card. Without a file, a blank title is refused.
 export const canBeUntitled = card => (card?.attachments?.length || 0) > 0
 
+// Every field a new card starts with; the board and a chat's "Make a card"
+// create cards of the same shape.
+export function blankCard(id, fields = {}) {
+  return { id, title: '', notes: '', pullRequestUrl: '', pullRequestUrls: [], label: 'none', due: '', checklist: [],
+    attachments: [], assignee: '', assigneeHost: '', createdAt: new Date().toISOString(), ...fields }
+}
+
 // What to call a card wherever a name is needed (a screen reader, the drag
 // preview, search): its title, else its first file's name.
 export function cardDisplayName(card) {
