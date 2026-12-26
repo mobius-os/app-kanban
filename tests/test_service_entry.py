@@ -95,6 +95,52 @@ class ServiceEntryTests(unittest.TestCase):
       saved = json.loads((Path(storage) / 'server' / 'owner-label.json').read_text())
       self.assertEqual(saved['label'], '@renamed')
 
+  def test_a_refused_or_failed_notification_raises_instead_of_counting_as_sent(self):
+    # The platform refuses a delegated caller's token (403) and rate-limits a
+    # sender (429). Only a raise lets the mention keep owing its push.
+    entry = load_entry()
+    replies, posted, outcomes = [], [], []
+
+    class Client:
+      def __init__(self, **_kwargs):
+        pass
+
+      async def __aenter__(self):
+        return self
+
+      async def __aexit__(self, *_args):
+        return False
+
+      async def post(self, url, json, headers):
+        posted.append((url, json, headers))
+        return entry.httpx.Response(replies.pop(0), request=entry.httpx.Request('POST', url))
+
+    class Service:
+      def __init__(self, _root, *, notify, **_kwargs):
+        self.notify = notify
+
+      async def handle(self, _request):
+        try:
+          await self.notify({'title': 'A mentioned you'})
+          outcomes.append('sent')
+        except entry.httpx.HTTPStatusError as error:
+          outcomes.append(error.response.status_code)
+        return {'status': 200, 'body': {}}
+
+      def close(self):
+        pass
+
+    with tempfile.TemporaryDirectory() as storage, patch.dict(os.environ, {
+      'APP_STORAGE_DIR': storage, 'API_BASE_URL': 'http://127.0.0.1:9', 'APP_TOKEN': 't',
+      'INSTANCE_DOMAIN': 'a.example', 'APP_ID': '7',
+    }), patch.object(entry.httpx, 'AsyncClient', Client), patch.object(entry, 'Service', Service):
+      for status in (200, 204, 403, 429, 500):
+        replies.append(status)
+        asyncio.run(entry.dispatch({'path': 'peer/x'}))
+    self.assertEqual(outcomes, ['sent', 'sent', 403, 429, 500])
+    self.assertEqual(posted[0], ('http://127.0.0.1:9/api/notifications/send', {'title': 'A mentioned you'},
+                                 {'Authorization': 'Bearer t'}))
+
 
 if __name__ == '__main__':
   unittest.main()
