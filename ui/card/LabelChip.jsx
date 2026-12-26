@@ -1,6 +1,7 @@
 // The open card’s label chip, and naming the board’s labels.
 import { useEffect, useState } from 'react'
 import { Check, ChevronLeft, Pencil, Plus } from '@openai/apps-sdk-ui/components/Icon'
+import { Input } from '@mobius/ui'
 import { usePopover } from '../menu/popover.jsx'
 import { MAX_LABEL_NAME_CHARS, labelDisplayName, labelsInOrder } from '../../domain.js'
 
@@ -60,7 +61,7 @@ export function LabelChip({ label, labels, names, canWrite, onChange, onRename }
       <div className="kb-menu-heading">Label names for this board</div>
       {colors.map(([name, color]) => <label className="kb-label-name-row" key={name}>
         <span className="kb-chip-swatch" style={{ background: color }} aria-hidden="true" />
-        <input
+        <Input
           className="kb-input"
           defaultValue={names?.[name] || ''}
           placeholder={capitalize(name)}

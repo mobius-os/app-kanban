@@ -1,5 +1,6 @@
 // Edits that were saved here but not yet accepted: counting and downloading them.
 import { useEffect, useState } from 'react'
+import { Button } from '@mobius/ui'
 import { acknowledgeRecoveredBoardOps, exportUnsyncedBoardOps, hasRecoverableBoardOps, readRecoveredBoardOps } from '../../pendingOps.js'
 
 export function useRecoveryCopy({ boardId, queuedCount, setSyncNote }) {
@@ -37,10 +38,10 @@ export function useRecoveryCopy({ boardId, queuedCount, setSyncNote }) {
   }
   // A failed refresh is not unsynced work. Only saved pending/rejected edits
   // justify the recovery affordance.
-  const recoveryButton = hasRecoverableBoardOps(queuedCount, recoveredCount) && <button
-    className="kb-btn" onClick={downloadUnsyncedEdits}
+  const recoveryButton = hasRecoverableBoardOps(queuedCount, recoveredCount) && <Button
+    variant="outline" size="sm" onClick={downloadUnsyncedEdits}
     title="Download pending and rejected edits as a recovery file. Saved copies are kept here."
-  >Download recovery copy</button>
+  >Download recovery copy</Button>
 
   return { recoveredCount, setRecoveredCount, recoveryButton }
 }

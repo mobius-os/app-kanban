@@ -1,6 +1,6 @@
 // One board: wires each feature's state together and lays out its parts.
 // Each feature's state and markup live in its own folder beside this file.
-import { memo, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useCardDetailsStore } from './card/useCardDetailsStore.js'
 import { useBoardMembers } from './people/useBoardMembers.js'
 import { useBoardDocument } from './sync/useBoardDocument.js'
@@ -75,7 +75,9 @@ export default memo(function Board({
   const { openCardId, addCard } = session
   const { boardView, chooseBoardView, listFolds, setListFolded, changedIds } = useBoardViewPrefs({ boardId, board, boardRef, openCardId, markSeenRef })
   const filters = useCardFilters()
-  const { filtersOpen, filterText, filterLabels, hasFilters } = filters
+  const { filtersOpen, setShowOpen, filterText, filterLabels, hasFilters } = filters
+  // A notification can open a card while the Show sheet covers the board.
+  useEffect(() => { if (openCardId) setShowOpen(false) }, [openCardId, setShowOpen])
   const scroll = useBoardScroll({ boardId, board })
   const { boardScrollRef } = scroll
   const assignments = useAssignments({ boardId, share, board, boardRef, confirmedSharedRef, mutate, actorRef })
@@ -160,7 +162,6 @@ export default memo(function Board({
         setShareOpen={setShareOpen}
       />
       <ShowSheet filters={filters} views={views} labelNames={board.labelNames} />
-      <div className="kb-divider" />
       <BoardNotices boardView={boardView} changedIds={changedIds} onMarkAllSeen={() => markSeenRef.current([...changedIds])}
         availability={availability} capacity={capacity} recoveredCount={recoveredCount} recoveryButton={recoveryButton} />
       {board.columns.length > 0 && <ListBar board={board} access={access} scroll={scroll} listFolds={listFolds}

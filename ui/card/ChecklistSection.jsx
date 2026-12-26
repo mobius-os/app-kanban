@@ -1,6 +1,7 @@
 // The open card’s checklist.
 import { useState } from 'react'
 import { Plus, Trash } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, Input } from '@mobius/ui'
 import { checklistProgress } from '../../domain.js'
 import { CardSection, ShowMore } from './CardSection.jsx'
 import { LinkifiedText } from '../text/LinkifiedText.jsx'
@@ -56,7 +57,7 @@ export function ChecklistSection({ checklist, canWrite, onAdd, onToggle, onDelet
           <div className="kb-check-toggle">
             <input type="checkbox" checked={item.done} aria-label={item.text} disabled={!canWrite} onChange={() => onToggle(item.id)} />
             {editingItem?.id === item.id ? (
-              <input
+              <Input
                 className="kb-input kb-check-edit"
                 data-modal-inline-editor
                 value={editingItem.text}
@@ -91,7 +92,7 @@ export function ChecklistSection({ checklist, canWrite, onAdd, onToggle, onDelet
       ))}
     </div>}
     {canWrite && adding && <div className="kb-check-add">
-      <input
+      <Input
         className="kb-input"
         value={newItemText}
         autoFocus
@@ -103,7 +104,7 @@ export function ChecklistSection({ checklist, canWrite, onAdd, onToggle, onDelet
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setAdding(false); setNewItemText('') }
         }}
       />
-      <button className="kb-btn kb-btn-primary" disabled={!newItemText.trim()} onClick={addItem}>Add</button>
+      <Button disabled={!newItemText.trim()} onClick={addItem}>Add</Button>
     </div>}
     <div className="kb-section-actions">
       {hidden > 0 && <ShowMore expanded={expanded} onToggle={() => setExpanded(value => !value)} more={`Show ${hidden} more`} less="Show fewer" />}

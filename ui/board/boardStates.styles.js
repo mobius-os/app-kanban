@@ -43,15 +43,4 @@ export const boardStatesCss = `  .kb-board-empty { align-items: center; justify-
     from { opacity: 0.5; }
     to { opacity: 0.92; }
   }
-  .kb-empty-board-state {
-    min-width: min(100%, 320px);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    color: var(--muted);
-    text-align: center;
-  }
-  .kb-empty-board-title { font-size: 15px; font-weight: 650; color: var(--text); }
-  .kb-empty-board-state .kb-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 7px; }
 `

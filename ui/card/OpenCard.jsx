@@ -3,6 +3,7 @@
 // outlives the sheet keeps its state.
 import { useRef } from 'react'
 import { X } from '@openai/apps-sdk-ui/components/Icon'
+import { Button } from '@mobius/ui'
 import { useCardDescription } from './useCardDescription.js'
 import { useCardComments } from './useCardComments.js'
 import { useCardAttachments } from './useCardAttachments.js'
@@ -221,8 +222,8 @@ export function OpenCard({ token, boardId, board, share, online, access, session
             ? <div ref={cardDeleteConfirmRef} tabIndex={-1} className="kb-col-confirm kb-card-delete-confirm" role="alertdialog" aria-modal="true" aria-label="Delete card">
               <div className="kb-col-confirm-copy">Delete this card{share ? ' for everyone on this board' : ''}? This can’t be undone.</div>
               <div className="kb-col-confirm-actions">
-                <button className="kb-btn kb-btn-quiet" onClick={closeDeleteCardConfirm}>Cancel</button>
-                <button className="kb-btn kb-btn-danger" onClick={() => deleteCard(openCard_.id)}>Delete</button>
+                <Button variant="outline" size="sm" onClick={closeDeleteCardConfirm}>Cancel</Button>
+                <Button color="danger" size="sm" onClick={() => deleteCard(openCard_.id)}>Delete</Button>
               </div>
             </div>
             : <CardFooter

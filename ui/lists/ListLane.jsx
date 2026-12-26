@@ -1,5 +1,6 @@
 // One list: folded to a rail, or its header, cards and Add card.
 import { Plus } from '@openai/apps-sdk-ui/components/Icon'
+import { Button } from '@mobius/ui'
 import { listIsFolded } from '../../domain.js'
 import { LABELS } from './labels.js'
 
@@ -79,8 +80,8 @@ export function ListLane({ col, columnIndex, board, access, view, drags, lists, 
             Delete <strong>“{col.name}”</strong>{allCards.length ? ` and its ${allCards.length} card${allCards.length === 1 ? '' : 's'}` : ''}?
           </div>
           <div className="kb-col-confirm-actions">
-            <button className="kb-btn kb-btn-quiet" onClick={() => setConfirmDeleteCol(null)}>Cancel</button>
-            <button className="kb-btn kb-btn-danger" onClick={() => deleteColumn(col.id)}>Delete</button>
+            <Button variant="outline" size="sm" onClick={() => setConfirmDeleteCol(null)}>Cancel</Button>
+            <Button color="danger" size="sm" onClick={() => deleteColumn(col.id)}>Delete</Button>
           </div>
         </div>
       )}

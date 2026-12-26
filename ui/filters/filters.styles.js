@@ -63,7 +63,7 @@ export const filtersCss = `  /* All / Mine / Unassigned: a personal lens on the 
     .kb-show-chip { display: inline-flex; }
     .kb-presence-label { display: none; }
   }
-  .kb-show-sheet { gap: 12px; }
+  .kb-show-sheet .m-dialog__body { display: flex; flex-direction: column; gap: 12px; }
   .kb-show-sheet .kb-view-switch { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0; background: transparent; }
   .kb-show-sheet .kb-view-option { justify-content: space-between; min-height: 46px; padding: 0 12px; font-size: 15px; font-weight: 560; }
   .kb-show-sheet .kb-view-option { border-color: transparent; border-radius: 8px; }
@@ -74,7 +74,6 @@ export const filtersCss = `  /* All / Mine / Unassigned: a personal lens on the 
   .kb-show-sheet .kb-filter-input { flex: 0 0 auto; }
   .kb-show-sheet .kb-filter-labels { flex-wrap: wrap; gap: 10px 8px; overflow: visible; }
   .kb-view-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 10px 20px 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
-  .kb-view-note .kb-quiet-action { color: var(--text); }
   @media (max-width: 640px) { .kb-view-note { padding-inline: 16px; } }
 
 `

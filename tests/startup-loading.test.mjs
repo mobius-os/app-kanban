@@ -10,18 +10,13 @@ const skeleton = readSource('ui/board/BoardSkeleton.jsx')
 
 test('startup keeps a visible app-owned loading state until boards resolve', () => {
   assert.match(app, /import \{[^}]*listBoardsWithStatus[^}]*\} from '\.\/storage\.js'/)
-  assert.match(app, /function LoadingBoards\(\)/)
-  assert.match(app, /role="status"/)
-  assert.match(app, /Loading boards…/)
+  assert.match(app, /const LoadingBoards = \(\) => <LoadingState className="kb-loading" label="Loading boards…" \/>/)
   assert.match(app, /!resolved \? <LoadingBoards \/>/)
   assert.doesNotMatch(app, /!resolved \? null/)
 })
 
-test('startup spinner is themed and respects reduced motion', () => {
+test('the startup spinner sits in the middle of the screen', () => {
   assert.match(CSS, /\.kb-loading \{[^}]*justify-content: center/s)
-  assert.match(CSS, /\.kb-loading-spinner \{[^}]*animation: kb-loading-spin/s)
-  const reducedMotion = CSS.slice(CSS.lastIndexOf('@media (prefers-reduced-motion: reduce)'))
-  assert.match(reducedMotion, /\.kb-loading-spinner \{ animation: none; \}/)
 })
 
 test('the all-boards destination is persisted instead of reopening a stale board', () => {

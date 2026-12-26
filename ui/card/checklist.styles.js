@@ -12,10 +12,10 @@ export const checklistCss = `  .kb-checklist { display: flex; flex-direction: co
     font-size: 13.5px;
     overflow-wrap: anywhere;
   }
-  .kb-check-toggle input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--accent); }
+  .kb-check-toggle input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; accent-color: var(--accent-fill, var(--accent)); }
   .kb-check-toggle input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .kb-check-toggle input[type="checkbox"]:disabled { cursor: default; }
   .kb-check-done { color: var(--muted); text-decoration: line-through; }
   .kb-check-add { display: flex; align-items: center; gap: 8px; }
-  .kb-check-add .kb-input { background: transparent; }
+  .kb-check-add .kb-input { min-height: 36px; padding-block: 7px; }
 `

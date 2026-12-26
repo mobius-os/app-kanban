@@ -348,7 +348,7 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.match(readSource('ui/card/useCardSession.js'), /setDraftCard\(\{ boardId, columnId: colId, card \}\)/)
   assert.match(openSource, /isDraftCard \? createDraftCard\(openCard_\.id, \{ title \}\) : updateCard\(openCard_\.id, \{ title \}\)/)
   assert.doesNotMatch(allUiSource(), /onCancel=\{\(\) => \{ mutate\(\{ type: 'delete-card'/)
-  assert.match(readSource('ui/card/CardFooter.jsx'), /className="kb-btn kb-delete-card"/)
+  assert.match(readSource('ui/card/CardFooter.jsx'), /color="danger" size="sm" className="kb-delete-card"/)
   assert.match(openSource, /className="kb-iconbtn kb-card-close" aria-label="Close card"/)
   assert.doesNotMatch(heading, />Done</, 'closing a card is not labelled like the Done list')
   assert.doesNotMatch(allUiSource(), /kb-card-more-heading/)
@@ -380,7 +380,7 @@ test('component-level viewer and keyboard contract gates writes, reorders, and m
   assert.match(focusSource, /if \(!isTopmost\(\)\) return/)
   assert.match(focusSource, /opener\.focus\(\)/)
   assert.match(focusSource, /if \(!dialog\?\.contains\(document\.activeElement\)\) \{/, 'preserve autofocus in new-card editor instead of blurring it to mobile Done')
-  assert.match(themeSource, /\.kb-status-pill \{[^}]*min-height: 44px/s)
+  assert.match(themeSource, /@media \(any-pointer: coarse\) \{\s*\.kb-status-pill::after \{[^}]*inset: -5px 0;/, 'a 36px button keeps a taller touch target')
   assert.match(themeSource, /\.kb-menu-trigger \{ width: 44px; height: 44px; \}/, 'the list menu keeps a 44px touch target on phones')
   assert.match(themeSource, /\.kb-input, \.kb-col-name \{ font-size: 16px; \}/)
   assert.match(themeSource, /\.kb-swatches \{ flex-wrap: nowrap; gap: 4px; overflow-x: auto;/)
@@ -435,7 +435,7 @@ test('new cards expose details before a title and keep draft edits in the eventu
 
 test('checklist text editors are not given checkbox dimensions', async () => {
   const source = CSS
-  assert.match(source, /\.kb-check-toggle input\[type="checkbox"\] \{ width: 20px/)
+  assert.match(source, /\.kb-check-toggle input\[type="checkbox"\] \{ width: 18px/)
   assert.doesNotMatch(source, /\.kb-check-toggle input\s*\{/)
 })
 

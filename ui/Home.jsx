@@ -1,7 +1,8 @@
+// All boards, joining with an invite and answering invitations.
 import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash } from '@openai/apps-sdk-ui/components/Icon'
+import { Alert, AppHeader, Button, Card, ConfirmDialog, ContentContainer, EmptyState, Grid, IconButton, Input } from '@mobius/ui'
 import { invitationKey } from '../domain.js'
-import { useModalFocus } from './modalFocus.js'
 
 function JoinInviteTile({ onJoin }) {
   const [open, setOpen] = useState(false)
@@ -27,19 +28,18 @@ function JoinInviteTile({ onJoin }) {
   }
 
   if (!open) return (
-    <button ref={triggerRef} className="kb-tile kb-join-tile" onClick={() => setOpen(true)}>
+    <Card ref={triggerRef} className="kb-tile" onClick={() => setOpen(true)}>
       <span className="kb-tile-title">Join with an invite</span>
       <span className="kb-tile-meta">Paste a Kanban invite from another Möbius user</span>
-    </button>
+    </Card>
   )
 
   return (
-    <div className="kb-tile kb-join-tile kb-join-open">
+    <Card className="kb-tile">
       <div className="kb-tile-title">Join with an invite</div>
       <div className="kb-inline-field">
-        <input
+        <Input
           ref={inputRef}
-          className="kb-input"
           value={invite}
           placeholder="Paste invite…"
           aria-label="Kanban invite"
@@ -49,11 +49,11 @@ function JoinInviteTile({ onJoin }) {
             if (event.key === 'Escape') { event.preventDefault(); close() }
           }}
         />
-        <button className="kb-btn kb-btn-primary" disabled={busy || !invite.trim()} onClick={submit}>Join</button>
+        <Button disabled={busy || !invite.trim()} onClick={submit}>Join</Button>
       </div>
-      <button className="kb-btn kb-btn-quiet kb-join-cancel" disabled={busy} onClick={close}>Cancel</button>
+      <Button variant="ghost" className="kb-join-cancel" disabled={busy} onClick={close}>Cancel</Button>
       {error && <div className="kb-notice kb-error" role="alert">{error}</div>}
-    </div>
+    </Card>
   )
 }
 
@@ -61,31 +61,20 @@ export default function Home({ boards, shareMap = {}, invitations = [], online, 
   const [confirmId, setConfirmId] = useState(null)
   const [invError, setInvError] = useState(null)
   const [busyInv, setBusyInv] = useState(null)
-  const confirmRef = useModalFocus(Boolean(confirmId), () => setConfirmId(null))
+  const confirming = boards.find(board => board.id === confirmId)
 
   return (
     <>
-      <div className="kb-header kb-home-header">
-        <div className="kb-home-heading">
-          <h1 className="kb-title-static">Boards</h1>
-          <span className="kb-sub">{boards.length === 1 ? '1 board' : `${boards.length} boards`}</span>
-        </div>
-        {!online && <span className="kb-offline">Offline — local boards still work</span>}
-      </div>
-      <div className="kb-divider" />
-      <div className="kb-home">
-        {boards.map(b => {
-          const preview = Array.isArray(b.columnPreview) ? b.columnPreview.slice(0, 5) : []
-          const maxCards = Math.max(1, ...preview.map(column => column.count))
-          return <div key={b.id} className="kb-board-tile">
-            {confirmId === b.id ? <div ref={confirmRef} tabIndex={-1} className="kb-tile kb-tile-confirm" role="alertdialog" aria-modal="true" aria-label={`Delete board ${b.title}?`}>
-              <div className="kb-confirm-copy">Delete “{b.title}”?</div>
-              <div className="kb-composer-row">
-                <button className="kb-btn kb-btn-danger kb-btn-compact" onClick={() => { setConfirmId(null); onDelete(b.id) }}>Delete</button>
-                <button className="kb-btn kb-btn-quiet kb-btn-compact" onClick={() => setConfirmId(null)}>Cancel</button>
-              </div>
-            </div> : <>
-              <button className="kb-tile" onClick={() => onOpen(b.id)}>
+      <AppHeader title="Boards" subtitle={boards.length === 1 ? '1 board' : `${boards.length} boards`} />
+      <div className="kb-home"><ContentContainer>
+        {!online && <Alert className="kb-home-offline" tone="warning" title="Offline — local boards still work" />}
+        {boards.length === 0 && <EmptyState title="Create your first board to start organizing." />}
+        <Grid min={260}>
+          {boards.map(b => {
+            const preview = Array.isArray(b.columnPreview) ? b.columnPreview.slice(0, 5) : []
+            const maxCards = Math.max(1, ...preview.map(column => column.count))
+            return <div key={b.id} className="kb-board-tile">
+              <Card className="kb-tile" onClick={() => onOpen(b.id)}>
                 <div className="kb-tile-title">{b.title}</div>
                 <div className="kb-tile-preview" aria-hidden="true">
                   {preview.map((column, index) => (
@@ -101,54 +90,57 @@ export default function Home({ boards, shareMap = {}, invitations = [], online, 
                   {b.unavailable ? 'Preview unavailable — open to retry' : `${b.cardCount === 1 ? '1 card' : `${b.cardCount} cards`} · ${b.columnCount === 1 ? '1 list' : `${b.columnCount} lists`}`}
                   {shareMap[b.id] ? ' · shared' : ''}
                 </div>
-              </button>
-              <button className="kb-iconbtn kb-tile-del" aria-label={`Delete board ${b.title}`} onClick={() => setConfirmId(b.id)}>
-                <Trash />
-              </button>
-            </>}
-          </div>
-        })}
-        <button className="kb-tile kb-newtile" onClick={onCreate}>
-          <Plus /> New board
-        </button>
-        <JoinInviteTile onJoin={onJoin} />
-        {invitations.map(inv => {
-          const key = invitationKey(inv)
-          return (
-            <div key={key} className="kb-tile kb-invite-tile">
-              <div className="kb-tile-title">{inv.label || 'A shared board'}</div>
-              {invError?.key === key
-                ? <div className="kb-notice kb-error">{invError.message}</div>
-                : <div className="kb-tile-meta">
-                    {inv.verified === false ? `Invitation claiming ${inv.host} — verified when accepted` : `${inv.from_name || inv.host} invited you`} · {inv.role === 'viewer' ? 'view only' : 'can edit'}
-                  </div>}
-              <div className="kb-composer-row">
-                <button
-                  className="kb-btn kb-btn-primary kb-btn-compact"
-                  disabled={busyInv !== null}
-                  onClick={async () => {
-                    setBusyInv(key); setInvError(null)
-                    try { await onAccept(inv) } catch (e) { setInvError({ key, message: String(e?.message || e) }) }
-                    finally { setBusyInv(null) }
-                  }}
-                >Accept</button>
-                <button
-                  className="kb-btn kb-btn-quiet kb-btn-compact"
-                  disabled={busyInv !== null}
-                  onClick={async () => {
-                    setBusyInv(key); setInvError(null)
-                    try { await onDecline(inv) } catch (e) { setInvError({ key, message: String(e?.message || e) }) }
-                    finally { setBusyInv(null) }
-                  }}
-                >Decline</button>
-              </div>
+              </Card>
+              <IconButton className="kb-tile-del" size="sm" label={`Delete board ${b.title}`} icon={<Trash />} onClick={() => setConfirmId(b.id)} />
             </div>
-          )
-        })}
-        {boards.length === 0 && (
-          <div className="kb-home-empty">Create your first board to start organizing.</div>
-        )}
-      </div>
+          })}
+          <Card className="kb-tile kb-newtile" onClick={onCreate}>
+            <Plus /><span>New board</span>
+          </Card>
+          <JoinInviteTile onJoin={onJoin} />
+          {invitations.map(inv => {
+            const key = invitationKey(inv)
+            return (
+              <Card key={key} className="kb-tile kb-invite-tile">
+                <div className="kb-tile-title">{inv.label || 'A shared board'}</div>
+                {invError?.key === key
+                  ? <div className="kb-notice kb-error">{invError.message}</div>
+                  : <div className="kb-tile-meta">
+                      {inv.verified === false ? `Invitation claiming ${inv.host} — verified when accepted` : `${inv.from_name || inv.host} invited you`} · {inv.role === 'viewer' ? 'view only' : 'can edit'}
+                    </div>}
+                <div className="kb-composer-row">
+                  <Button
+                    size="sm"
+                    disabled={busyInv !== null}
+                    onClick={async () => {
+                      setBusyInv(key); setInvError(null)
+                      try { await onAccept(inv) } catch (e) { setInvError({ key, message: String(e?.message || e) }) }
+                      finally { setBusyInv(null) }
+                    }}
+                  >Accept</Button>
+                  <Button
+                    variant="ghost" size="sm"
+                    disabled={busyInv !== null}
+                    onClick={async () => {
+                      setBusyInv(key); setInvError(null)
+                      try { await onDecline(inv) } catch (e) { setInvError({ key, message: String(e?.message || e) }) }
+                      finally { setBusyInv(null) }
+                    }}
+                  >Decline</Button>
+                </div>
+              </Card>
+            )
+          })}
+        </Grid>
+      </ContentContainer></div>
+      <ConfirmDialog
+        open={Boolean(confirming)}
+        title={`Delete “${confirming?.title}”?`}
+        confirmLabel="Delete"
+        tone="danger"
+        onCancel={() => setConfirmId(null)}
+        onConfirm={() => { setConfirmId(null); onDelete(confirming.id) }}
+      />
     </>
   )
 }
