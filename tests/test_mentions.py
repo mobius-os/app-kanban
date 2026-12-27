@@ -26,6 +26,8 @@ class Mentions(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.clock = [1_000_000.0]
         self.services, self.down, self.pushes, self.refused = {}, set(), {}, set()
+        # Platforms that record the push and then answer too late.
+        self.slow = set()
 
         async def transport(method, url, **kwargs):
             parts = urlsplit(url)
@@ -41,6 +43,8 @@ class Mentions(unittest.IsolatedAsyncioTestCase):
                 if name in self.refused:
                     raise httpx.HTTPStatusError('refused', request=None, response=None)
                 self.pushes[name].append(payload)
+                if name in self.slow:
+                    raise mentions.PushOutcomeUnknown('ReadTimeout')
             self.services[name] = Service(Path(self.temp.name) / name, host=name, app_id=7, request=transport,
                                           owner_name=name.split('.')[0].title(), now=lambda: self.clock[0], notify=notify)
         self.a, self.b, self.c = (self.services[n] for n in ('a.example', 'b.example', 'c.example'))
@@ -311,6 +315,43 @@ class Mentions(unittest.IsolatedAsyncioTestCase):
         first, second = self.pushes['b.example']
         self.assertEqual(first, second)
         self.assertEqual(await self.badges(self.b), {'c1': 1}, 'one mention, one badge')
+
+    async def test_a_push_recorded_but_answered_too_late_is_sent_again_once_then_settles(self):
+        # The platform saves the notification, then delivers Web Push before it
+        # answers; a slow subscription makes the reply time out after the push
+        # is already in the owner's history.
+        self.slow.add('b.example')
+        await self.comment(self.a, [self.b_id])
+        self.assertEqual(len(self.pushes['b.example']), 1, 'recorded by the platform')
+        [entry] = self.inbox(self.b)
+        self.assertEqual((entry['push'], entry['push_unknown']), ('pending', 1), 'retried once, in case it was lost')
+        self.clock[0] = entry['push_next_at']
+        self.assertEqual((await self.retry(self.b))['notified'], 0)
+        self.assertEqual(len(self.pushes['b.example']), 2)
+        [entry] = self.inbox(self.b)
+        self.assertEqual((entry['push'], entry['push_unknown']), ('unconfirmed', mentions.UNKNOWN_LIMIT))
+        # Settled: a week of scheduled retries and syncs sends nothing more.
+        for _ in range(7 * 24):
+            self.clock[0] += 3600
+            await self.retry(self.b)
+        await self.badges(self.b)
+        self.assertEqual(len(self.pushes['b.example']), 2)
+        self.assertEqual(await self.badges(self.b), {'c1': 1}, 'still unread, so the badge stays')
+
+    async def test_a_refused_push_keeps_backing_off_past_the_unknown_outcome_limit(self):
+        # A refusal is a clear answer that nothing was recorded: it is never
+        # counted as an unknown outcome, so it keeps its full backoff.
+        self.refused.add('b.example')
+        await self.comment(self.a, [self.b_id])
+        for _ in range(mentions.UNKNOWN_LIMIT + 3):
+            [entry] = self.inbox(self.b)
+            self.assertEqual((entry['push'], entry['push_unknown']), ('pending', 0))
+            self.clock[0] = entry['push_next_at']
+            await self.retry(self.b)
+        self.refused.discard('b.example')
+        self.clock[0] = self.inbox(self.b)[0]['push_next_at']
+        self.assertEqual((await self.retry(self.b))['notified'], 1)
+        self.assertEqual(self.inbox(self.b)[0]['push'], 'sent')
 
     async def set_join_status(self, status):
         key = f'a.example/{self.oid}'

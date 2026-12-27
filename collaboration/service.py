@@ -1224,7 +1224,9 @@ class Service:
         Stops at the first failure: a refusal or an outage usually holds for
         the rest too, and what was not tried stays due. Returns how many the
         platform accepted. A failed push never fails the sync; the unread
-        badge still shows the mention and the entry retries with backoff.
+        badge still shows the mention and the entry retries with backoff. A
+        send whose outcome is unknown (PushOutcomeUnknown) also stops the run
+        and is counted on its entry, which settles after a small limit.
         """
         sent = 0
         while self.notify and mentions.push_due(self.store, self.now(), host, oid):
@@ -1234,6 +1236,10 @@ class Service:
                 break
             try:
                 await self.notify(mentions.notification(entry, self.app_id))
+            except mentions.PushOutcomeUnknown:
+                with self.store.transaction():
+                    mentions.push_unknown(self.store, entry)
+                break
             except Exception:
                 break
             with self.store.transaction():

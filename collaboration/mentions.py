@@ -18,8 +18,14 @@ is retried with the same backoff by the next sync, wake or scheduled retry
 that may notify. This is at-least-once: when a send's outcome is unknown (a
 timeout, a crash before `sent` is saved) the owner can be notified again;
 the push carries one tag per card, so the platform replaces the earlier one.
-A pending push settles without sending once its mention is read (`read`) or
-after MENTION_TTL (`expired`). An entry without `push` predates this field
+The platform saves the notification before it delivers Web Push and only then
+answers, so a send whose reply is lost after the request went out
+(PushOutcomeUnknown) was usually recorded. Those are counted on the entry
+(`push_unknown`), and at UNKNOWN_LIMIT the push settles as `unconfirmed`
+instead of repeating into the owner's history for a week; a refusal or a
+failure before sending keeps the full backoff. A pending push also settles
+without sending once its mention is read (`read`) or after MENTION_TTL
+(`expired`). An entry without `push` predates this field
 and is settled: whether it was ever pushed is unknown, and it is never
 notified again. The inbox holds at most INBOX_LIMIT entries: when it
 overflows, the oldest entry is discarded together with any push it still owes.
@@ -45,9 +51,17 @@ MENTION_TTL = 7 * 86400
 # Five minutes, then backing off to hourly, so an unreachable deployment is
 # retried promptly at first without being hammered for a whole week.
 RETRY_DELAYS = (300, 600, 1200, 2400, 3600)
+# Sends whose outcome was unknown after which a pending push settles: the
+# first is retried once, in case it really was lost.
+UNKNOWN_LIMIT = 2
 INBOX_LIMIT = 500
 READ_TTL = 30 * 86400
 TAG_UNSAFE = re.compile(r'[^A-Za-z0-9_.:-]')
+
+
+class PushOutcomeUnknown(Exception):
+    """The send went out but its reply was lost (a read timeout, a dropped
+    connection), so the platform may well have accepted it."""
 
 
 def mention_targets(row, raw, author_host):
@@ -179,7 +193,7 @@ def inbox_accept(store, host, oid, items, now):
             continue
         entry = {**public({k: item.get(k, '') for k in ('id', 'card_id', 'card_title', 'comment_id', 'author', 'snippet', 'at')}),
                  'host': host, 'oid': oid, 'read': False, 'received_at': now,
-                 'push': 'pending', 'push_attempts': 0, 'push_next_at': now}
+                 'push': 'pending', 'push_attempts': 0, 'push_next_at': now, 'push_unknown': 0}
         store.put(INBOX, key, entry)
     _prune(store, now)
 
@@ -252,6 +266,19 @@ def push_sent(store, entry):
     current = store.get(INBOX, key)
     if current and current.get('push') == 'pending':
         current['push'] = 'sent'
+        store.put(INBOX, key, current)
+
+
+def push_unknown(store, entry):
+    """This entry's send went out but its outcome is unknown. Counted, so a
+    platform that keeps recording the push but answering too late does not
+    get it again on every retry: at UNKNOWN_LIMIT the push settles."""
+    key = f"{entry['host']}/{entry['oid']}/{entry['id']}"
+    current = store.get(INBOX, key)
+    if current and current.get('push') == 'pending':
+        current['push_unknown'] = current.get('push_unknown', 0) + 1
+        if current['push_unknown'] >= UNKNOWN_LIMIT:
+            current['push'] = 'unconfirmed'
         store.put(INBOX, key, current)
 
 
