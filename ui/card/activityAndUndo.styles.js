@@ -11,9 +11,12 @@ export const activityAndUndoCss = `  .kb-activity-list { list-style: none; margi
   .kb-activity-copy small { color: var(--muted); font-size: 12px; }
   .kb-activity-restore { flex: 0 0 auto; white-space: nowrap; }
 
-  /* The kit's toast, placed by hand: it must stay above an open card. */
-  .kb-undo-toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); z-index: 95; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); overflow-wrap: anywhere; }
+  /* Looks like the kit's toast, with styles of its own: it must stay above an open card. */
+  .kb-undo-toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); z-index: 95; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); overflow-wrap: anywhere;
+    display: flex; align-items: center; gap: var(--m-space-3, 12px); min-height: 44px; padding: 8px 8px 8px 14px; border: 1px solid var(--border); border-radius: var(--m-radius-card, 12px);
+    background: var(--surface); color: var(--text); box-shadow: 0 12px 32px rgba(0, 0, 0, .28); font-size: var(--m-text-body, 14px); line-height: var(--m-leading-body, 20px); }
+  .kb-undo-toast-text { flex: 1; min-width: 0; }
   @keyframes kb-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
-  @media (prefers-reduced-motion: no-preference) { .kb-undo-toast.m-toast { animation: kb-toast-in 160ms ease-out; } }
+  @media (prefers-reduced-motion: no-preference) { .kb-undo-toast { animation: kb-toast-in 160ms ease-out; } }
 
 `

@@ -27,6 +27,8 @@ export const foundationCss = `
   /* The kit's shell gives the frame, the colours and the font. The board
      scrolls inside its own lists, so the shell's body does not. */
   .kb-body { display: flex; flex-direction: column; overflow: hidden; overflow-wrap: normal; line-height: normal; }
+  /* The kit's own parts inside it break a long word, so no button is pushed out. */
+  .kb-body :is(.m-dialog, .m-alert) { overflow-wrap: anywhere; }
   .kb-loading { flex: 1 1 auto; justify-content: center; }
   @keyframes kb-loading-spin { to { transform: rotate(360deg); } }
   .kb-root :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -76,8 +76,12 @@ export default memo(function Board({
   const { boardView, chooseBoardView, listFolds, setListFolded, changedIds } = useBoardViewPrefs({ boardId, board, boardRef, openCardId, markSeenRef })
   const filters = useCardFilters()
   const { filtersOpen, setShowOpen, filterText, filterLabels, hasFilters } = filters
-  // A notification can open a card while the Show sheet covers the board.
-  useEffect(() => { if (openCardId) setShowOpen(false) }, [openCardId, setShowOpen])
+  // A notification can open a card while the Show sheet or Share covers the board.
+  useEffect(() => {
+    if (!openCardId) return
+    setShowOpen(false)
+    setShareOpen(false)
+  }, [openCardId, setShowOpen])
   const scroll = useBoardScroll({ boardId, board })
   const { boardScrollRef } = scroll
   const assignments = useAssignments({ boardId, share, board, boardRef, confirmedSharedRef, mutate, actorRef })
