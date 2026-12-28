@@ -71,6 +71,24 @@ test('a push that could not be sent is tried again on the next look', async () =
   assert.equal(offline.files[b1], undefined)
 })
 
+test('a warning tried again is the same send, and each new warning is a new one', async () => {
+  const h = harness()
+  const attempts = []
+  let sendable = false
+  const notify = async push => { attempts.push(push); return sendable }
+  const key = i => attempts[i].idempotencyKey
+  await h.look({ board: true }, 'b1', { notify })
+  sendable = true
+  assert.deepEqual(await h.look({ board: true, files: true }, 'b1', { notify }), ['board', 'files'])
+  await h.look({ files: true }, 'b2', { notify })
+  await h.look({}, 'b1', { notify })
+  await h.look({ board: true }, 'b1', { notify })
+  assert.deepEqual(attempts.map(push => push.tag), ['b1:board', 'b1:board', 'b1:files', 'b2:files', 'b1:board'].map(t => `kanban-capacity:${t}`))
+  assert.match(key(0), /^[A-Za-z0-9_.:-]{1,128}$/u)
+  assert.equal(key(1), key(0), 'the retry of an unsent warning reuses its key')
+  assert.equal(new Set(attempts.slice(1).map(push => push.idempotencyKey)).size, 4, 'other warnings, and filling up again, get new keys')
+})
+
 test('sizes read in KB below a megabyte and MB above it', () => {
   assert.equal(formatBytes(250 * 1024), '250 KB')
   assert.equal(formatBytes(2 * 1048576), '2 MB')

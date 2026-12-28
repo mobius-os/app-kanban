@@ -18,6 +18,9 @@ is retried with the same backoff by the next sync, wake or scheduled retry
 that may notify. This is at-least-once: when a send's outcome is unknown (a
 timeout, a crash before `sent` is saved) the owner can be notified again;
 the push carries one tag per card, so the platform replaces the earlier one.
+Every send of one entry's push carries the same idempotency key, derived
+from the entry, so a platform that supports it answers a repeat with the
+first send while that notification is still in the owner's history.
 The platform saves the notification before it delivers Web Push and only then
 answers, so a send whose reply is lost after the request went out
 (PushOutcomeUnknown) was usually recorded. Those are counted on the entry
@@ -39,6 +42,8 @@ delete them; their member still collects them on its own sync.
 Functions here touch only the store; the Service owns transactions, network
 calls and notifications.
 """
+import hashlib
+import json
 import re
 import uuid
 
@@ -290,4 +295,8 @@ def notification(entry, app_id):
         'body': f"{title}: {entry.get('snippet', '')}"[:240],
         'tag': TAG_UNSAFE.sub('-', f"kanban-mention:{entry['oid']}:{entry['card_id']}")[:128],
         'target': f"/shell/?app={app_id}&intent=mention:{entry['oid']}:{entry['card_id']}",
+        # The entry owes exactly one push, so its identity names every retry.
+        # JSON keeps the parts unambiguous and the bytes ASCII.
+        'idempotency_key': 'kanban-mention-' + hashlib.sha256(
+            json.dumps([entry['host'], entry['oid'], entry['id']]).encode()).hexdigest()[:32],
     }
