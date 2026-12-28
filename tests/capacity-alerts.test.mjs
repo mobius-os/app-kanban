@@ -89,6 +89,18 @@ test('a warning tried again is the same send, and each new warning is a new one'
   assert.equal(new Set(attempts.slice(1).map(push => push.idempotencyKey)).size, 4, 'other warnings, and filling up again, get new keys')
 })
 
+test('a warning is still sent with a key where randomUUID is missing, as over plain http', async () => {
+  const h = harness()
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+  try {
+    assert.deepEqual(await h.look({ board: true }), ['board'])
+  } finally {
+    delete crypto.randomUUID
+  }
+  assert.equal(typeof crypto.randomUUID, 'function')
+  assert.match(h.pushes[0].idempotencyKey, /^[A-Za-z0-9_.:-]{1,128}$/u)
+})
+
 test('sizes read in KB below a megabyte and MB above it', () => {
   assert.equal(formatBytes(250 * 1024), '250 KB')
   assert.equal(formatBytes(2 * 1048576), '2 MB')

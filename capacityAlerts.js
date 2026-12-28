@@ -18,6 +18,12 @@ export const OLD_CAPACITY_ALERTS_PATH = 'capacity-alerts.json'
 
 const KINDS = ['board', 'files']
 
+// A fresh key per warning owed. Not crypto.randomUUID: it exists only on
+// https or localhost, and Möbius can be opened over plain http.
+const newKey = () => 'kanban-capacity-' + Array.from(
+  crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0'),
+).join('')
+
 export function formatBytes(bytes) {
   return bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1).replace(/\.0$/u, '')} MB`
 }
@@ -72,7 +78,7 @@ export function alertCapacity({ storage, notify, boardId, boardTitle, capacity, 
       if (!full[kind]) delete queue.keys[kind]
       if (!full[kind] || previous[kind] || !isCurrent() || forgotten()) continue
       const message = capacityAlertMessage(kind, boardTitle, capacity)
-      queue.keys[kind] ||= `kanban-capacity-${crypto.randomUUID()}`
+      queue.keys[kind] ||= newKey()
       if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}`, idempotencyKey: queue.keys[kind] })) {
         sent.push(kind)
         delete queue.keys[kind]
