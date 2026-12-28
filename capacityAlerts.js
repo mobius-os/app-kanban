@@ -56,7 +56,7 @@ async function readSaved(storage, path) {
 // recorded. Forgetting a board drops its queue: a look still in it sends and
 // records nothing more, and later looks do not wait for it. A queue also keeps
 // the idempotency key of each warning still owed, so trying it again on a later
-// look is the same send; the key goes once it is sent or the board has room.
+// look is the same send; the key goes once its flag is saved or the board has room.
 const queues = new Map()
 
 // `notify` resolves to whether the push was sent; one that failed stays due
@@ -79,14 +79,14 @@ export function alertCapacity({ storage, notify, boardId, boardTitle, capacity, 
       if (!full[kind] || previous[kind] || !isCurrent() || forgotten()) continue
       const message = capacityAlertMessage(kind, boardTitle, capacity)
       queue.keys[kind] ||= newKey()
-      if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}`, idempotencyKey: queue.keys[kind] })) {
-        sent.push(kind)
-        delete queue.keys[kind]
-      }
+      if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}`, idempotencyKey: queue.keys[kind] })) sent.push(kind)
     }
     const recorded = Object.fromEntries(KINDS.map(kind => [kind, full[kind] && (Boolean(previous[kind]) || sent.includes(kind))]))
     if (KINDS.some(kind => recorded[kind] !== Boolean(previous[kind]))) {
-      await updateDocument(path, () => (forgotten() ? undefined : recorded), storage).catch(() => {})
+      // A sent warning keeps its key until its flag is saved: if the save fails,
+      // the next look sends it again as the same send.
+      await updateDocument(path, () => (forgotten() ? undefined : recorded), storage)
+        .then(() => { for (const kind of sent) delete queue.keys[kind] }, () => {})
     }
     return sent
   })

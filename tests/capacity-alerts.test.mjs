@@ -89,6 +89,22 @@ test('a warning tried again is the same send, and each new warning is a new one'
   assert.equal(new Set(attempts.slice(1).map(push => push.idempotencyKey)).size, 4, 'other warnings, and filling up again, get new keys')
 })
 
+test('a warning sent but not recorded is sent again as the same send', async () => {
+  const h = harness()
+  h.server.refused.set(b1, 403)
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  assert.equal(h.files[b1], undefined)
+  h.server.refused.clear()
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  assert.deepEqual(h.files[b1], { board: true, files: false })
+  assert.equal(h.pushes[1].idempotencyKey, h.pushes[0].idempotencyKey, 'the repeat reuses the unrecorded warning\'s key')
+  assert.deepEqual(await h.look({ board: true }), [])
+  await h.look({})
+  await h.look({ board: true })
+  assert.equal(h.pushes.length, 3)
+  assert.notEqual(h.pushes[2].idempotencyKey, h.pushes[0].idempotencyKey, 'filling up again is a new send')
+})
+
 test('a warning is still sent with a key where randomUUID is missing, as over plain http', async () => {
   const h = harness()
   Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
