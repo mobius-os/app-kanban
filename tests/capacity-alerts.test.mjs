@@ -105,6 +105,19 @@ test('a warning sent but not recorded is sent again as the same send', async () 
   assert.notEqual(h.pushes[2].idempotencyKey, h.pushes[0].idempotencyKey, 'filling up again is a new send')
 })
 
+test('a kept key is dropped once another device has recorded the warning', async () => {
+  const h = harness()
+  h.server.refused.set(b1, 403)
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  h.server.refused.clear()
+  const other = createDevice(h.server)
+  await other.set(b1, { board: true, files: false })
+  assert.deepEqual(await h.look({ board: true }), [], 'already warned elsewhere')
+  await other.set(b1, { board: false, files: false })
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  assert.notEqual(h.pushes[1].idempotencyKey, h.pushes[0].idempotencyKey, 'the later warning is a new send')
+})
+
 test('a warning is still sent with a key where randomUUID is missing, as over plain http', async () => {
   const h = harness()
   Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })

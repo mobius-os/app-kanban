@@ -75,7 +75,8 @@ export function alertCapacity({ storage, notify, boardId, boardTitle, capacity, 
     const full = { board: Boolean(capacity.nearlyFull), files: Boolean(capacity.filesNearlyFull) }
     const sent = []
     for (const kind of KINDS) {
-      if (!full[kind]) delete queue.keys[kind]
+      // No room or already warned elsewhere: a later warning is a new send.
+      if (!full[kind] || previous[kind]) delete queue.keys[kind]
       if (!full[kind] || previous[kind] || !isCurrent() || forgotten()) continue
       const message = capacityAlertMessage(kind, boardTitle, capacity)
       queue.keys[kind] ||= newKey()
