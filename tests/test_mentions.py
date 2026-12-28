@@ -327,7 +327,9 @@ class Mentions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((entry['push'], entry['push_unknown']), ('pending', 1), 'retried once, in case it was lost')
         self.clock[0] = entry['push_next_at']
         self.assertEqual((await self.retry(self.b))['notified'], 0)
-        self.assertEqual(len(self.pushes['b.example']), 2)
+        first, second = self.pushes['b.example']
+        self.assertEqual(second['idempotency_key'], first['idempotency_key'],
+                         'the retry names the same send, so a platform that kept the first adds nothing')
         [entry] = self.inbox(self.b)
         self.assertEqual((entry['push'], entry['push_unknown']), ('unconfirmed', mentions.UNKNOWN_LIMIT))
         # Settled: a week of scheduled retries and syncs sends nothing more.
@@ -434,10 +436,20 @@ class Mentions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([m['snippet'] for m in pulled['body']['mentions']], ['@b can you sign the deposit?'])
 
     def test_the_notification_opens_the_cards_comments_tab_with_a_safe_tag(self):
-        entry = {'oid': 'f' * 32, 'card_id': 'card-1', 'author': 'Maya', 'card_title': 'Venue', 'snippet': 'hi'}
+        # A mention id comes from the board's host and may be any JSON string.
+        entry = {'host': 'a.example', 'oid': 'f' * 32, 'id': 'm\ud800 1', 'card_id': 'card-1',
+                 'author': 'Maya', 'card_title': 'Venue', 'snippet': 'hi'}
         push = mentions.notification(entry, 9)
         self.assertEqual(push['target'], f"/shell/?app=9&intent=mention:{'f' * 32}:card-1")
         self.assertRegex(push['tag'], r'^[A-Za-z0-9_.:-]{1,128}$')
+        self.assertRegex(push['idempotency_key'], r'^[A-Za-z0-9_.:-]{1,128}$')
+
+    async def test_each_mention_is_its_own_notification_send(self):
+        await self.comment(self.a, [self.b_id])
+        await self.comment(self.a, [self.b_id], comment_id='k2', text='@b second ask')
+        first, second = self.pushes['b.example']
+        self.assertEqual(first['tag'], second['tag'], 'one card, one tag')
+        self.assertNotEqual(first['idempotency_key'], second['idempotency_key'])
 
 
 if __name__ == '__main__':

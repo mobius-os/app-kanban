@@ -12,6 +12,7 @@ import {
   leaveBoard,
   loadShareMap,
   getSharedAsset,
+  notifyOwner,
   putSharedAsset,
   deleteSharedAsset,
   pushSharedOp,
@@ -339,4 +340,13 @@ test('member handle discovery only keeps handles verified for the exact host', a
     { 'rocky.example': 'rocky' },
   )
   assert.equal(calls.length, 4)
+})
+
+test('an owner notification carries the idempotency key its caller chose', async () => {
+  configureSync('test-token', 118)
+  const sent = []
+  const request = async (url, init) => { sent.push([url, JSON.parse(init.body)]); return new Response(null, { status: 503 }) }
+  assert.equal(await notifyOwner({ title: 'Full', body: 'b', tag: 't', idempotencyKey: 'kanban-capacity-1' }, request), false)
+  assert.deepEqual(sent, [['/api/notifications/send',
+    { title: 'Full', body: 'b', tag: 't', idempotency_key: 'kanban-capacity-1', target: '/shell/?app=118' }]])
 })

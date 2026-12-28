@@ -71,6 +71,65 @@ test('a push that could not be sent is tried again on the next look', async () =
   assert.equal(offline.files[b1], undefined)
 })
 
+test('a warning tried again is the same send, and each new warning is a new one', async () => {
+  const h = harness()
+  const attempts = []
+  let sendable = false
+  const notify = async push => { attempts.push(push); return sendable }
+  const key = i => attempts[i].idempotencyKey
+  await h.look({ board: true }, 'b1', { notify })
+  sendable = true
+  assert.deepEqual(await h.look({ board: true, files: true }, 'b1', { notify }), ['board', 'files'])
+  await h.look({ files: true }, 'b2', { notify })
+  await h.look({}, 'b1', { notify })
+  await h.look({ board: true }, 'b1', { notify })
+  assert.deepEqual(attempts.map(push => push.tag), ['b1:board', 'b1:board', 'b1:files', 'b2:files', 'b1:board'].map(t => `kanban-capacity:${t}`))
+  assert.match(key(0), /^[A-Za-z0-9_.:-]{1,128}$/u)
+  assert.equal(key(1), key(0), 'the retry of an unsent warning reuses its key')
+  assert.equal(new Set(attempts.slice(1).map(push => push.idempotencyKey)).size, 4, 'other warnings, and filling up again, get new keys')
+})
+
+test('a warning sent but not recorded is sent again as the same send', async () => {
+  const h = harness()
+  h.server.refused.set(b1, 403)
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  assert.equal(h.files[b1], undefined)
+  h.server.refused.clear()
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  assert.deepEqual(h.files[b1], { board: true, files: false })
+  assert.equal(h.pushes[1].idempotencyKey, h.pushes[0].idempotencyKey, 'the repeat reuses the unrecorded warning\'s key')
+  assert.deepEqual(await h.look({ board: true }), [])
+  await h.look({})
+  await h.look({ board: true })
+  assert.equal(h.pushes.length, 3)
+  assert.notEqual(h.pushes[2].idempotencyKey, h.pushes[0].idempotencyKey, 'filling up again is a new send')
+})
+
+test('a kept key is dropped once another device has recorded the warning', async () => {
+  const h = harness()
+  h.server.refused.set(b1, 403)
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  h.server.refused.clear()
+  const other = createDevice(h.server)
+  await other.set(b1, { board: true, files: false })
+  assert.deepEqual(await h.look({ board: true }), [], 'already warned elsewhere')
+  await other.set(b1, { board: false, files: false })
+  assert.deepEqual(await h.look({ board: true }), ['board'])
+  assert.notEqual(h.pushes[1].idempotencyKey, h.pushes[0].idempotencyKey, 'the later warning is a new send')
+})
+
+test('a warning is still sent with a key where randomUUID is missing, as over plain http', async () => {
+  const h = harness()
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+  try {
+    assert.deepEqual(await h.look({ board: true }), ['board'])
+  } finally {
+    delete crypto.randomUUID
+  }
+  assert.equal(typeof crypto.randomUUID, 'function')
+  assert.match(h.pushes[0].idempotencyKey, /^[A-Za-z0-9_.:-]{1,128}$/u)
+})
+
 test('sizes read in KB below a megabyte and MB above it', () => {
   assert.equal(formatBytes(250 * 1024), '250 KB')
   assert.equal(formatBytes(2 * 1048576), '2 MB')

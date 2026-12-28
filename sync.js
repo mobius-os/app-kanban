@@ -36,12 +36,14 @@ export function configureSync(token, appId) {
 }
 
 // A push to this deployment's owner that opens Kanban. Returns false when it
-// could not be sent; a missed alert must never interrupt the board.
-export async function notifyOwner({ title, body, tag }, request = fetch) {
+// could not be sent; a missed alert must never interrupt the board. A caller
+// that tries again passes the same `idempotencyKey`, so the platform answers a
+// send it already saved with that notification instead of adding a second.
+export async function notifyOwner({ title, body, tag, idempotencyKey }, request = fetch) {
   try {
     const response = await request('/api/notifications/send', {
       method: 'POST', headers: _auth,
-      body: JSON.stringify({ title, body, tag, target: `/shell/?app=${_appId}` }),
+      body: JSON.stringify({ title, body, tag, idempotency_key: idempotencyKey, target: `/shell/?app=${_appId}` }),
     })
     return response.ok
   } catch {

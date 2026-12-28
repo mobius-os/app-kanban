@@ -18,6 +18,12 @@ export const OLD_CAPACITY_ALERTS_PATH = 'capacity-alerts.json'
 
 const KINDS = ['board', 'files']
 
+// A fresh key per warning owed. Not crypto.randomUUID: it exists only on
+// https or localhost, and Möbius can be opened over plain http.
+const newKey = () => 'kanban-capacity-' + Array.from(
+  crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0'),
+).join('')
+
 export function formatBytes(bytes) {
   return bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1).replace(/\.0$/u, '')} MB`
 }
@@ -48,7 +54,9 @@ async function readSaved(storage, path) {
 
 // Looks at one board run in order, so a second look sees what the first one
 // recorded. Forgetting a board drops its queue: a look still in it sends and
-// records nothing more, and later looks do not wait for it.
+// records nothing more, and later looks do not wait for it. A queue also keeps
+// the idempotency key of each warning still owed, so trying it again on a later
+// look is the same send; the key goes once its flag is saved or the board has room.
 const queues = new Map()
 
 // `notify` resolves to whether the push was sent; one that failed stays due
@@ -58,7 +66,7 @@ const queues = new Map()
 // when the flags could not be read, before sending anything, so the caller can
 // look again.
 export function alertCapacity({ storage, notify, boardId, boardTitle, capacity, isCurrent = () => true }) {
-  const queue = queues.get(boardId) || { tail: Promise.resolve() }
+  const queue = queues.get(boardId) || { tail: Promise.resolve(), keys: {} }
   queues.set(boardId, queue)
   const forgotten = () => queues.get(boardId) !== queue
   const look = queue.tail.then(async () => {
@@ -67,13 +75,19 @@ export function alertCapacity({ storage, notify, boardId, boardTitle, capacity, 
     const full = { board: Boolean(capacity.nearlyFull), files: Boolean(capacity.filesNearlyFull) }
     const sent = []
     for (const kind of KINDS) {
+      // No room or already warned elsewhere: a later warning is a new send.
+      if (!full[kind] || previous[kind]) delete queue.keys[kind]
       if (!full[kind] || previous[kind] || !isCurrent() || forgotten()) continue
       const message = capacityAlertMessage(kind, boardTitle, capacity)
-      if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}` })) sent.push(kind)
+      queue.keys[kind] ||= newKey()
+      if (await notify({ ...message, tag: `kanban-capacity:${boardId}:${kind}`, idempotencyKey: queue.keys[kind] })) sent.push(kind)
     }
     const recorded = Object.fromEntries(KINDS.map(kind => [kind, full[kind] && (Boolean(previous[kind]) || sent.includes(kind))]))
     if (KINDS.some(kind => recorded[kind] !== Boolean(previous[kind]))) {
-      await updateDocument(path, () => (forgotten() ? undefined : recorded), storage).catch(() => {})
+      // A sent warning keeps its key until its flag is saved: if the save fails,
+      // the next look sends it again as the same send.
+      await updateDocument(path, () => (forgotten() ? undefined : recorded), storage)
+        .then(() => { for (const kind of sent) delete queue.keys[kind] }, () => {})
     }
     return sent
   })
