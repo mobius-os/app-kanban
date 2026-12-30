@@ -70,7 +70,6 @@
     "ui/styles/smallScreen.styles.js",
     "ui/card/checkTextAndLightbox.styles.js",
     "ui/styles/phoneLayout.styles.js",
-    "ui/share/desktopDialog.styles.js",
     "ui/filters/filters.styles.js",
     "ui/card/activityAndUndo.styles.js",
     "ui/card/cardSections.styles.js",

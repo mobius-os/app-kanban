@@ -1,6 +1,7 @@
 // The open card’s one save button and saved flash.
 import { useEffect, useState } from 'react'
 import { Check } from '@openai/apps-sdk-ui/components/Icon'
+import { Button } from '@mobius/ui'
 
 // One control for every save on the open card, left of the close button.
 // While an editor holds unsaved text (`state` 'dirty') it is a Save button —
@@ -18,10 +19,10 @@ export function SaveControl({ state, tick }) {
   if (state === 'dirty') {
     // The press itself blurs the focused editor, which commits; activating by
     // keyboard blurs it here so the button works without a pointer.
-    return <button type="button" className="kb-btn kb-btn-primary kb-save-btn"
+    return <Button className="kb-save-btn"
       onClick={() => document.activeElement?.closest?.('[data-modal-inline-editor]')?.blur()}>
       Save
-    </button>
+    </Button>
   }
   if (state === 'saving') {
     return <span className="kb-saved is-visible kb-saving" role="status" aria-live="polite">Saving…</span>

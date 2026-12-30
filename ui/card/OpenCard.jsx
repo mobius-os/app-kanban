@@ -1,8 +1,9 @@
 // The open card: owns what is loaded and in progress for it, and lays out its
 // sheet. It stays mounted while no card is open, so an upload or a save that
 // outlives the sheet keeps its state.
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { X } from '@openai/apps-sdk-ui/components/Icon'
+import { Button } from '@mobius/ui'
 import { useCardDescription } from './useCardDescription.js'
 import { useCardComments } from './useCardComments.js'
 import { useCardAttachments } from './useCardAttachments.js'
@@ -58,6 +59,9 @@ export function OpenCard({ token, boardId, board, share, online, access, session
 
   const isDraftCard = draftCard?.boardId === boardId && draftCard.card.id === openCardId
   const openCard_ = openCardId ? board.cards[openCardId] || (isDraftCard ? draftCard.card : null) : null
+  // Deleted elsewhere while open: its sheet is gone, so no card is open.
+  const openCardGone = Boolean(openCardId) && !openCard_
+  useEffect(() => { if (openCardGone) closeCard() }, [openCardGone])
   const isNewCard = newCardId !== null && newCardId === openCardId
   // A saved card's title commit edits it; a draft's first commit creates it.
   const commitCardTitle = title => (isDraftCard ? createDraftCard(openCard_.id, { title }) : updateCard(openCard_.id, { title }))
@@ -221,8 +225,8 @@ export function OpenCard({ token, boardId, board, share, online, access, session
             ? <div ref={cardDeleteConfirmRef} tabIndex={-1} className="kb-col-confirm kb-card-delete-confirm" role="alertdialog" aria-modal="true" aria-label="Delete card">
               <div className="kb-col-confirm-copy">Delete this card{share ? ' for everyone on this board' : ''}? This can’t be undone.</div>
               <div className="kb-col-confirm-actions">
-                <button className="kb-btn kb-btn-quiet" onClick={closeDeleteCardConfirm}>Cancel</button>
-                <button className="kb-btn kb-btn-danger" onClick={() => deleteCard(openCard_.id)}>Delete</button>
+                <Button variant="outline" size="sm" onClick={closeDeleteCardConfirm}>Cancel</Button>
+                <Button color="danger" size="sm" onClick={() => deleteCard(openCard_.id)}>Delete</Button>
               </div>
             </div>
             : <CardFooter

@@ -1,10 +1,5 @@
-// The divider, board, filter bar, lists, card tiles and adding a card.
-export const listsCss = `  .kb-divider {
-    width: calc(100% - 32px);
-    margin: 0 auto;
-    border-bottom: 1px solid var(--border);
-  }
-  .kb-board {
+// The board, filter bar, lists, card tiles and adding a card.
+export const listsCss = `  .kb-board {
     flex: 1;
     display: flex;
     gap: 20px;
@@ -26,15 +21,15 @@ export const listsCss = `  .kb-divider {
     flex-wrap: wrap;
   }
   .kb-filter-input { flex: 1 1 220px; min-width: 120px; }
+  .kb-filterbar .kb-filter-input { min-height: 36px; }
+  .kb-filterbar .kb-filter-input > input { min-height: 34px; }
   .kb-filter-label-btn { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 36px; padding: 0 14px 0 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: 600 14px var(--font); cursor: pointer; position: relative; }
   @media (any-pointer: coarse) { .kb-filter-label-btn::after { content: ""; position: absolute; inset: -5px 0; } }
   .kb-filter-label-btn .kb-filter-dot { width: 10px; height: 10px; }
   .kb-filter-label-btn.kb-on { background: var(--text); border-color: var(--text); color: var(--bg); }
   .kb-field-label { font-size: 12px; font-weight: 600; color: var(--muted); }
   .kb-join-cancel { align-self: flex-start; }
-  .kb-load-error { width: min(100% - 32px, 680px); margin: 20px auto; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
-  .kb-load-error h2 { font-size: 18px; margin: 0 0 8px; }
-  .kb-load-error p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .kb-load-error.m-alert { flex: 0 0 auto; width: min(100% - 32px, 680px); margin: 16px auto 0; }
 
   .kb-filter-labels { display: flex; align-items: center; gap: 8px; margin: -5px -4px; padding: 5px 4px; overflow-x: auto; flex: 0 1 auto; }
   .kb-filter-label-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -92,7 +87,7 @@ export const listsCss = `  .kb-divider {
     height: 44px;
     padding: 4px; /* a 44px tap; the drawn box (hover fill) is the 36px content box */
     border: none;
-    border-radius: 10px;
+    border-radius: var(--m-radius-control, 8px);
     background: transparent;
     background-clip: content-box;
     color: var(--muted);
@@ -137,7 +132,7 @@ export const listsCss = `  .kb-divider {
   .kb-card:active { cursor: grabbing; }
   .kb-card-open { position: absolute; inset: 0; z-index: 1; width: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
   /* Your cards carry a purple edge and a purple ring around your avatar. */
-  .kb-card.is-mine::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  .kb-card.is-mine { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
   .kb-card.is-mine .kb-avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent); }
   /* A card someone else changed since you last looked. */
   .kb-card-new { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1.5px; }
@@ -154,7 +149,7 @@ export const listsCss = `  .kb-divider {
   .kb-card-title a { position: relative; z-index: 2; pointer-events: auto; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   /* The clip keeps long chips inside the card; its 4px padding, cancelled by the
      negative margin, leaves room for the "your card" avatar ring without moving anything. */
-  .kb-card-meta { min-width: 0; min-height: 30px; margin: -4px; padding: 4px; display: flex; align-items: center; gap: 9px; overflow: hidden; }
+  .kb-card-meta { min-width: 0; min-height: 30px; margin: -4px; padding: 4px; display: flex; align-items: center; gap: 6px; overflow: hidden; }
   .kb-card-count { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .kb-card-count > svg { width: 13px; height: 13px; }
   .kb-card-count.is-complete { color: var(--kb-success); }
@@ -180,7 +175,7 @@ export const listsCss = `  .kb-divider {
     font-weight: 750;
     letter-spacing: 0.01em;
   }
-  .kb-due { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 7px; }
+  .kb-due { flex: 0 0 auto; white-space: nowrap; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 7px; }
   .kb-due-overdue { color: var(--kb-danger); background: color-mix(in srgb, var(--danger) 13%, transparent); }
   .kb-due-today { color: var(--kb-warning); background: color-mix(in srgb, var(--kb-warning-base) 14%, transparent); }
   /* Muted text on --surface-2 sits just under 4.5:1 in the light palette; a step toward --text clears it in both. */
@@ -228,7 +223,7 @@ export const listsCss = `  .kb-divider {
     font-weight: 600;
   }
   @media (hover: hover) { .kb-addcard:hover { border-color: color-mix(in srgb, var(--text) 24%, var(--border)); background: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent)); color: var(--text); } }
-  .kb-addcard > svg, .kb-addcol > svg, .kb-btn > svg, .kb-newtile > svg { width: 18px; height: 18px; flex: 0 0 auto; }
+  .kb-addcard > svg, .kb-addcol > svg, .kb-newtile > svg { width: 18px; height: 18px; flex: 0 0 auto; }
   .kb-addcard:focus-visible { outline: 2px solid var(--accent); }
   /* Quiet arrows at the board's edges when more lists lie beyond them. */
   .kb-board-edge {

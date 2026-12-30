@@ -164,7 +164,7 @@ test('Done shows only while a card is being created and takes the place of the c
   assert.match(home, /onDone=\{isNewCard \? closeCard : null\}/)
   assert.match(await source('ui/card/useCardSession.js'), /setNewCardId\(id => \(id === openCardId \? id : null\)\)/, 'opening the same card later is not “creating” it')
   assert.match(home, /created=\{isDraftCard \? '' : createdLabel\}/)
-  assert.match(footer, /onDone\s*\? <button type="button" className="kb-btn kb-btn-primary kb-card-done" onClick=\{onDone\}>Done<\/button>\s*: created && /)
+  assert.match(footer, /onDone\s*\? <Button className="kb-card-done" onClick=\{onDone\}>Done<\/Button>\s*: created && /)
   assert.match(footer, /if \(!onDelete && !created && !onDone\) return null/, 'a read-only viewer of an undated card gets no empty row')
 })
 

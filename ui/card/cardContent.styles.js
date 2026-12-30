@@ -28,7 +28,6 @@ export const cardContentCss = `  .kb-image-loading {
     white-space: nowrap;
     border: 0;
   }
-  .kb-field-spaced { margin-top: 8px; }
   .kb-detail-field { position: relative; min-width: 0; flex: 0 0 auto; }
   .kb-editable-field { cursor: text; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .kb-editable-field:hover { background: color-mix(in srgb, var(--surface-2) 68%, transparent); }
@@ -45,7 +44,7 @@ export const cardContentCss = `  .kb-image-loading {
     font-family: var(--font);
     color: var(--text);
     font-size: 20px;
-    font-weight: 700;
+    font-weight: var(--m-weight-semibold, 600);
     line-height: 1.25;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
@@ -85,7 +84,7 @@ export const cardContentCss = `  .kb-image-loading {
   }
   /* The link field and its buttons are one height with one corner radius. */
   .kb-pr-editor { display: flex; align-items: center; gap: 8px; }
-  .kb-pr-editor .kb-input { min-width: 0; flex: 1 1 auto; height: 40px; min-height: 40px; padding-block: 0; border-radius: 10px; font-size: 15px; }
+  .kb-pr-editor .kb-input { min-width: 0; flex: 1 1 auto; height: 36px; min-height: 36px; padding-block: 0; }
   @media (max-width: 640px) {
     .kb-pr-editor .kb-input { height: 44px; min-height: 44px; }
     .kb-pr-editor .kb-input { font-size: 16px; }
@@ -101,8 +100,9 @@ export const cardContentCss = `  .kb-image-loading {
     top: clamp(56px, 9dvh, 104px);
     bottom: auto;
     max-height: calc(100dvh - clamp(72px, 11dvh, 120px));
-    border-bottom: 1px solid var(--border);
-    border-radius: 20px;
+    border-bottom: 1px solid var(--m-dialog-line, var(--border));
+    border-radius: var(--m-radius-dialog, 16px);
+    box-shadow: var(--m-dialog-shadow, 0 30px 80px -24px rgba(0, 0, 0, .6));
     scroll-behavior: smooth;
     overscroll-behavior: contain;
   }

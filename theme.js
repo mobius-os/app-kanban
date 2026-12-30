@@ -20,7 +20,6 @@ import { interactionCss } from './ui/styles/interaction.styles.js'
 import { smallScreenCss } from './ui/styles/smallScreen.styles.js'
 import { checkTextAndLightboxCss } from './ui/card/checkTextAndLightbox.styles.js'
 import { phoneLayoutCss } from './ui/styles/phoneLayout.styles.js'
-import { desktopDialogCss } from './ui/share/desktopDialog.styles.js'
 import { filtersCss } from './ui/filters/filters.styles.js'
 import { activityAndUndoCss } from './ui/card/activityAndUndo.styles.js'
 import { cardSectionsCss } from './ui/card/cardSections.styles.js'
@@ -48,7 +47,6 @@ export const CSS = [
   smallScreenCss,
   checkTextAndLightboxCss,
   phoneLayoutCss,
-  desktopDialogCss,
   filtersCss,
   activityAndUndoCss,
   cardSectionsCss,

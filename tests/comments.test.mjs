@@ -262,7 +262,7 @@ test('a card has Home, Comments and Activity tabs from the moment it opens; Comm
   const parts = readSource('ui/card/CardTabs.jsx')
   const theme = CSS
   assert.match(parts, /const CARD_TABS = \[\['home', 'Home'\], \['comments', 'Comments'\], \['activity', 'Activity'\]\]/)
-  assert.match(parts, /role="tablist"[\s\S]{0,400}role="tab"[\s\S]{0,200}aria-selected=\{tab === id\}/, 'a real tab list')
+  assert.match(parts, /<Tabs [^>]*idPrefix="kb-card" label="Card sections" value=\{tab\}[\s\S]{0,200}<Tab key=\{id\} value=\{id\}>/, 'the kit tab list, named after the panels OpenCard renders')
   assert.match(readSource('ui/card/OpenCard.jsx'), /\n\s*<CardTabs tab=\{cardTab\}/)
   assert.doesNotMatch(allUiSource(), /isDraftCard && <CardTabs/, 'a card being created already has its tabs, so saving it adds none')
   assert.match(readSource('ui/card/useCardSession.js'), /setCardTab\(requestedTabRef\.current \|\| 'home'\)[\s\S]{0,200}\}, \[openCardId\]\)/,

@@ -46,34 +46,15 @@ export const assigneeCss = `  .kb-assignee-picker { position: relative; min-widt
     gap: 7px;
     padding: 8px;
     overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    background: var(--surface);
-    box-shadow: 0 14px 38px rgba(0,0,0,0.2);
+    border: 1px solid var(--m-menu-line, var(--border-light));
+    border-radius: var(--m-radius-menu, 12px);
+    background: var(--m-menu-fill, var(--surface));
+    box-shadow: var(--m-menu-shadow, 0 14px 38px rgba(0, 0, 0, .38));
+    color: var(--text);
+    font-family: var(--font);
   }
   .kb-assignee-mobile-head { display: none; }
-  .kb-assignee-search {
-    min-height: 40px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 10px;
-    border-radius: 9px;
-    background: var(--surface-2);
-    color: var(--muted);
-  }
-  .kb-assignee-search > svg { width: 17px; height: 17px; flex: 0 0 auto; }
-  .kb-assignee-search > input {
-    width: 100%;
-    min-width: 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    color: var(--text);
-    font: 500 13px/1.2 var(--font);
-  }
-  .kb-assignee-search > input::placeholder { color: var(--muted); opacity: 1; }
-  .kb-assignee-search:focus-within { box-shadow: inset 0 0 0 2px var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border))); }
+  .kb-assignee-search { flex: 0 0 auto; }
   .kb-assignee-options { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
   .kb-assignee-option {
     width: 100%;
@@ -83,7 +64,7 @@ export const assigneeCss = `  .kb-assignee-picker { position: relative; min-widt
     gap: 9px;
     padding: 6px 8px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--m-radius-menu-row, 8px);
     background: transparent;
     color: var(--text);
     font-family: var(--font);
@@ -96,8 +77,7 @@ export const assigneeCss = `  .kb-assignee-picker { position: relative; min-widt
   .kb-assignee-option-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
   .kb-assignee-option-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
   .kb-assignee-option-icon { background: var(--surface-2); color: var(--text); }
-  .kb-assignee-option:focus-visible,
-  .kb-assignee-mobile-head .kb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .kb-assignee-me { margin-bottom: 4px; border-bottom: 1px solid var(--border); border-radius: 9px 9px 3px 3px; padding-bottom: 10px; }
+  .kb-assignee-option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .kb-assignee-me { margin-bottom: 4px; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; padding-bottom: 10px; }
   .kb-assignee-empty { padding: 18px 10px; color: var(--muted); font-size: 12.5px; text-align: center; }
 `

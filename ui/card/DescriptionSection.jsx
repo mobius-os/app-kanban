@@ -1,5 +1,6 @@
 // The open card’s description.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Button } from '@mobius/ui'
 import { CardSection, ShowMore } from './CardSection.jsx'
 import { InlineCardText } from './InlineCardText.jsx'
 import { LinkifiedText } from '../text/LinkifiedText.jsx'
@@ -58,8 +59,8 @@ export function DescriptionSection({ cardId, text, canWrite, editable, loading, 
     {conflict && <div className="kb-notes-conflict" role="alert">
       <p>Someone else changed this description while you were editing.</p>
       <div className="kb-notes-conflict-actions">
-        <button type="button" className="kb-btn kb-btn-quiet" onClick={onUseTheirs}>Use theirs</button>
-        <button type="button" className="kb-btn kb-btn-primary" onClick={onKeepMine}>Keep mine</button>
+        <Button variant="outline" size="sm" onClick={onUseTheirs}>Use theirs</Button>
+        <Button size="sm" onClick={onKeepMine}>Keep mine</Button>
       </div>
     </div>}
     {refusedLength > 0 && <p className="kb-attachment-error" role="alert">

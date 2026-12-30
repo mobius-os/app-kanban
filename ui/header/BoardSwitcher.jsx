@@ -1,5 +1,6 @@
 // The board’s name in the header, and switching boards.
 import { Check, ChevronDown, Grid, Plus } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, Input } from '@mobius/ui'
 import { useModalFocus } from '../modalFocus.js'
 
 export function BoardSwitcher({ board, boardId, boards, shareMap, canWrite, open, onOpenChange, onRename, onSelect, onCreate, onAllBoards }) {
@@ -27,13 +28,12 @@ export function BoardSwitcher({ board, boardId, boards, shareMap, canWrite, open
       {open && <>
         <div className="kb-scrim kb-switcher-scrim" onClick={() => onOpenChange(false)} />
         <div ref={panelRef} tabIndex={-1} className="kb-sheet kb-switcher-panel" role="dialog" aria-modal="true" aria-label="Switch boards">
-          <div className="kb-sheet-grab" />
           <div className="kb-sheet-row kb-sheet-row-between">
             <h3>Switch boards</h3>
-            <button className="kb-btn kb-btn-quiet" onClick={() => onOpenChange(false)}>Close</button>
+            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Close</Button>
           </div>
           <label className="kb-field-label" htmlFor="kb-current-board-name">Board name</label>
-          <input id="kb-current-board-name"
+          <Input id="kb-current-board-name"
             className="kb-input kb-switcher-title"
             defaultValue={board.title}
             key={`switch-title-${board.title}`}

@@ -46,12 +46,7 @@ const html = `<!doctype html>
     <span class="kb-due kb-due-upcoming kb-due-tone-soon" data-sample="kb-due-upcoming">Soon</span>
     <span class="kb-pr-status kb-pr-status-merged">Merged</span>
   </article>
-  <div class="kb-capacity-warning">Capacity warning</div>
-  <div class="kb-warn">Warning</div>
-  <button class="kb-btn kb-btn-primary">Save</button>
-  <button class="kb-btn kb-btn-danger">Delete</button>
   <div class="kb-sheet kb-card-sheet">
-    <button class="kb-btn kb-card-toolbar-done">Done</button>
     <button class="kb-detail-chip kb-due-chip is-soon">Soon</button>
     <div class="kb-notes-conflict">Notes conflict</div>
     <div class="kb-activity-item is-observed"><span class="kb-activity-dot"></span></div>
@@ -76,7 +71,7 @@ const html = `<!doctype html>
   for (const [mode, palette] of Object.entries(${JSON.stringify(palettes)})) {
     document.documentElement.style.cssText = Object.entries(palette)
       .map(([name, value]) => '--' + name + ':' + value).join(';')
-    results[mode] = Object.fromEntries([...document.querySelectorAll('span, button, .kb-capacity-warning, .kb-notes-conflict, .kb-warn')]
+    results[mode] = Object.fromEntries([...document.querySelectorAll('span, button, .kb-notes-conflict')]
       .map(el => {
         const { color, backgroundColor, borderTopColor, borderTopWidth, borderTopStyle } = getComputedStyle(el)
         let backdrop = palette.bg
@@ -130,32 +125,29 @@ function checkContrast(mode, name) {
 }
 
 for (const mode of ['light', 'dark']) {
-  for (const name of ['kb-btn-primary', 'kb-card-toolbar-done', 'kb-btn-danger', 'kb-card-mention',
+  for (const name of ['kb-card-mention',
     'is-complete', 'kb-due-tone-overdue', 'kb-due-today', 'kb-due-upcoming', 'is-soon',
-    'kb-pr-status-merged', 'kb-warn', 'kb-menu-danger']) checkContrast(mode, name)
+    'kb-pr-status-merged', 'kb-menu-danger']) checkContrast(mode, name)
   const state = results[mode]
-  for (const name of ['kb-due-today', 'kb-due-upcoming', 'kb-capacity-warning', 'kb-notes-conflict']) {
+  for (const name of ['kb-due-today', 'kb-due-upcoming']) {
     assert.ok(state[name].fill[3] > 0 && state[name].fill[3] < 255, `${mode} ${name} lost its warning tint`)
   }
-  for (const name of ['kb-capacity-warning', 'kb-notes-conflict', 'kb-activity-dot', 'is-soon']) {
+  for (const name of ['kb-notes-conflict', 'kb-activity-dot', 'is-soon']) {
     assert.equal(state[name].borderStyle, 'solid', `${mode} ${name}`)
     assert.ok(parseFloat(state[name].borderWidth) > 0, `${mode} ${name} lost its warning border`)
   }
   assert.notDeepEqual(state['is-soon'].border, state['is-soon'].text, `${mode} due chip border collapsed to currentColor`)
-  assert.deepEqual(state['kb-activity-dot'].border, state['kb-warn'].text)
 }
 
 const rgba = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).concat(255)
-for (const name of ['kb-btn-primary', 'kb-card-toolbar-done', 'kb-card-mention']) {
+for (const name of ['kb-card-mention']) {
   checkContrast('customAccent', name)
   assert.deepEqual(results.customAccent[name].text, rgba(palettes.customAccent['accent-fg']))
   assert.deepEqual(results.customAccent[name].fill, rgba('#baa161'), 'legacy fill follows the custom accent')
   assert.deepEqual(results.withRoles[name].fill, rgba(roles['accent-fill']))
 }
-assert.deepEqual(results.withRoles['kb-btn-danger'].fill, rgba(roles['danger-fill']))
 assert.deepEqual(results.withRoles['kb-due-tone-overdue'].text, rgba(roles['danger-text']))
 assert.deepEqual(results.withRoles['kb-menu-danger'].text, rgba(roles['danger-text']))
 assert.deepEqual(results.withRoles['kb-pr-status-merged'].text, rgba(roles['green-text']))
-assert.deepEqual(results.withRoles['kb-warn'].text, rgba(roles['warning-text']))
 assert.deepEqual(results.withRoles['kb-activity-dot'].border, rgba(roles['warning-text']))
 console.log('Kanban theme compatibility passed: legacy light/dark, custom accent, and current role precedence.')

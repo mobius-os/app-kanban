@@ -1,5 +1,6 @@
 // The sideways-scrolling row of lists, its edge arrows and the card being dragged.
 import { ChevronLeft, ChevronRight, Plus } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, EmptyState } from '@mobius/ui'
 import { ListLane } from './ListLane.jsx'
 import { cardDisplayName } from '../../domain.js'
 
@@ -10,13 +11,10 @@ export function BoardLanes({ board, access, view, drags, lists, scroll, listMenu
   return (
     <>
       <div className={`kb-board${animateColumns ? ' kb-board-enter' : ''}${board.columns.length === 0 ? ' kb-board-empty' : ''}`} ref={boardScrollRef}>
-        {board.columns.length === 0 && <div className="kb-empty-board-state">
-          <div className="kb-empty-board-title">No lists yet</div>
-          <div className="kb-empty">Add a list to start organizing this board.</div>
-          <button className="kb-btn kb-btn-primary" disabled={!access.canWrite} onClick={addColumn}>
-            <Plus /> Add list
-          </button>
-        </div>}
+        {board.columns.length === 0 && <EmptyState title="No lists yet"
+          actions={<Button icon={<Plus />} disabled={!access.canWrite} onClick={addColumn}>Add list</Button>}>
+          Add a list to start organizing this board.
+        </EmptyState>}
         {board.columns.map((col, columnIndex) => <ListLane
           key={col.id}
           col={col}

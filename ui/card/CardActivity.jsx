@@ -1,6 +1,7 @@
 // The open card’s Activity tab.
 // The Activity tab: the card's whole history, newest first, grouped by day.
 import { Clock } from '@openai/apps-sdk-ui/components/Icon'
+import { Button } from '@mobius/ui'
 import { describeAssignmentEvent, restorableAssignment } from '../../assignment.js'
 import { DelayedSpinner } from './CardSection.jsx'
 import { formatActivityClock, formatActivityTime, groupByDay } from '../../activity.js'
@@ -9,9 +10,9 @@ import { EmptyTab } from './EmptyTab.jsx'
 export function CardActivity({ card, timeline, status, canWrite, nameFor, onRestore }) {
   const restoreEvent = timeline.find(item => item.event && !item.event.observed)?.event
   const restore = canWrite && restoreEvent ? restorableAssignment(restoreEvent, card) : null
-  const restoreButton = restore && <button type="button" className="kb-btn kb-btn-quiet kb-activity-restore" onClick={() => onRestore(restore)}>
+  const restoreButton = restore && <Button variant="ghost" size="sm" className="kb-activity-restore" onClick={() => onRestore(restore)}>
     {nameFor(restore) === 'you' ? 'Put me back' : `Restore ${nameFor(restore)}`}
-  </button>
+  </Button>
   return <section className="kb-card-activity" aria-label="Activity">
     {status === 'loading' && <DelayedSpinner label="Loading activity" />}
     {status === 'unsupported' && <p className="kb-activity-note">Full activity appears once this board’s host updates Kanban. Assignment changes are shown below.</p>}

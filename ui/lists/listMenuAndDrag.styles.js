@@ -1,4 +1,4 @@
-// List menu, folded lists, list drag and the capacity warning.
+// List menu, folded lists and list drag.
 export const listMenuAndDragCss = `  /* ---- Board: same-size cards, list menu, folded lists, list drag ---- */
   .kb-due.kb-due-tone-soon { color: var(--kb-warning); background: color-mix(in srgb, var(--kb-warning-base) 14%, transparent); }
   .kb-col-head { cursor: grab; user-select: none; }
@@ -24,8 +24,4 @@ export const listMenuAndDragCss = `  /* ---- Board: same-size cards, list menu, 
   @media (max-width: 640px) {
     .kb-menu-trigger { width: 44px; height: 44px; }
   }
-
-  .kb-capacity-warning { margin: 8px 20px 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--kb-warning) 45%, var(--border)); border-radius: 12px; background: color-mix(in srgb, var(--kb-warning) 10%, transparent); color: var(--text); font-size: 13px; line-height: 1.45; }
-  .kb-capacity-warning strong { font-weight: 650; }
-  @media (max-width: 640px) { .kb-capacity-warning { margin-inline: 16px; } }
 `

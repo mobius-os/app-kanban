@@ -23,5 +23,4 @@ export const cardToolbarCss = `  .kb-card-toolbar { position: relative; min-heig
   .kb-card-new-label { color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
   /* Every card names the list it sits in; one still being created also says "New card". */
   .kb-card-footer { border-top: 1px solid var(--border); padding-top: 16px; }
-  .kb-delete-card { gap: 8px; }
 `

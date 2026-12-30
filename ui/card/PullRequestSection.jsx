@@ -1,6 +1,7 @@
 // The open card’s pull requests: one line each, named by their GitHub title.
 import { useEffect, useState } from 'react'
 import { Pencil, Plus, PullRequestClosed, PullRequestDraft, PullRequestMerged, PullRequestOpen, Reload, Trash } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, Input } from '@mobius/ui'
 import { parsePullRequestUrl } from '../../prMatching.js'
 import { cardPullUrls } from '../../operations.js'
 import { CardSection, ShowMore } from './CardSection.jsx'
@@ -41,12 +42,12 @@ export function PullRequestSection({ card, canWrite, online, statuses, onUpdate,
   }
   const cancel = () => { setEditor(null); setDraft(''); setError('') }
   const form = submitLabel => <form className="kb-pr-editor" onSubmit={event => { event.preventDefault(); save() }}>
-    <input className="kb-input" type="url" autoFocus value={draft} aria-label="Pull request link"
+    <Input className="kb-input" type="url" autoFocus value={draft} aria-label="Pull request link"
       placeholder="https://github.com/owner/repo/pull/123"
       onChange={event => { setDraft(event.target.value); setError('') }}
       onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel() } }} />
-    <button type="submit" className="kb-btn kb-btn-primary">{submitLabel}</button>
-    <button type="button" className="kb-btn kb-btn-quiet" onClick={cancel}>Cancel</button>
+    <Button type="submit">{submitLabel}</Button>
+    <Button variant="ghost" onClick={cancel}>Cancel</Button>
   </form>
   const canRefresh = online && urls.some(parsePullRequestUrl)
   const adding = editor === 'add'

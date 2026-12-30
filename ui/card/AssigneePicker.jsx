@@ -1,7 +1,8 @@
 // Choosing who a card belongs to.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, MagnifyingGlassSearch, Plus, User } from '@openai/apps-sdk-ui/components/Icon'
+import { Check, ChevronDown, Plus, User } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, SearchField } from '@mobius/ui'
 import { useModalFocus } from '../modalFocus.js'
 import { collaboratorForHost, selfCollaborator } from '../../sync.js'
 import { cardAssigneeLabel } from '../../domain.js'
@@ -106,24 +107,22 @@ export function AssigneePicker({ card, canWrite, members, share, onUpdate, chip 
         <div ref={menuRef} className="kb-assignee-menu" style={menuStyle} role="dialog" aria-modal="true" aria-label="Assign card">
           <div className="kb-assignee-mobile-head">
             <strong>Assign card</strong>
-            <button type="button" className="kb-btn kb-btn-quiet" onClick={() => setOpen(false)}>Close</button>
+            <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Close</Button>
           </div>
-          <label className="kb-assignee-search">
-            <MagnifyingGlassSearch aria-hidden="true" />
-            <input
-              ref={searchRef}
-              value={query}
-              aria-label={share ? 'Search board members' : 'Search or enter a name'}
-              placeholder={share ? 'Search people…' : 'Search or enter a name…'}
-              onChange={event => setQuery(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Enter' && privateName) {
-                  event.preventDefault()
-                  choose({ assignee: privateName, assigneeHost: '' })
-                }
-              }}
-            />
-          </label>
+          <SearchField
+            ref={searchRef}
+            className="kb-assignee-search"
+            value={query}
+            label={share ? 'Search board members' : 'Search or enter a name'}
+            placeholder={share ? 'Search people…' : 'Search or enter a name…'}
+            onChange={setQuery}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && privateName) {
+                event.preventDefault()
+                choose({ assignee: privateName, assigneeHost: '' })
+              }
+            }}
+          />
           <div className="kb-assignee-options" role="group" aria-label="Assignee options">
             {(!share || selfMember) && <button type="button" className="kb-assignee-option kb-assignee-me" onClick={chooseMe}>
               {selfMember ? <MemberAvatar member={selfMember} small presence={false} /> : <span className="kb-assignee-option-icon"><User aria-hidden="true" /></span>}

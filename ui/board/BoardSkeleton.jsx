@@ -1,5 +1,6 @@
 // What shows before the board document arrives, or when it cannot be loaded.
 import { ChevronLeft } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, ErrorState } from '@mobius/ui'
 
 export function BoardSkeleton({ boards, boardId, availability, onAllBoards, recoveryButton, setLoadAttempt }) {
   const summary = boards.find(candidate => candidate.id === boardId)
@@ -14,14 +15,13 @@ export function BoardSkeleton({ boards, boardId, availability, onAllBoards, reco
         <span className="kb-board-skeleton-icon" />
         <span className="kb-board-skeleton-icon" />
       </div>
-      <div className="kb-divider" />
       {skeletonColumns > 1 && <div className="kb-list-nav kb-board-skeleton-nav" aria-hidden="true">
         {Array.from({ length: Math.min(skeletonColumns, 3) }, (_, column) => (
           <span className="kb-board-skeleton-nav-pill" key={column} />
         ))}
       </div>}
     </> : <div className="kb-header">
-      <button className="kb-btn" onClick={onAllBoards}><ChevronLeft /> All boards</button>
+      <Button variant="outline" size="sm" icon={<ChevronLeft />} onClick={onAllBoards}>All boards</Button>
       {recoveryButton}
     </div>}
     {loading ? (
@@ -45,10 +45,9 @@ export function BoardSkeleton({ boards, boardId, availability, onAllBoards, reco
         ))}
       </div>
     ) : (
-      <div className="kb-board kb-board-empty"><div className="kb-empty-board-state" role="alert">
-        <p>{availability.message}</p>
-        {availability.kind !== 'terminal' && <button className="kb-btn kb-btn-primary" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</button>}
-      </div></div>
+      <div className="kb-board kb-board-empty">
+        <ErrorState title={availability.message} onRetry={availability.kind !== 'terminal' ? () => setLoadAttempt(attempt => attempt + 1) : undefined} />
+      </div>
     )}
   </>
 }
