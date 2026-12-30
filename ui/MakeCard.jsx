@@ -2,6 +2,7 @@
 // Nothing is written until the owner presses the button; the card is written by
 // cardFromChat.js the way the board writes one.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Button, Input, Select, Spinner } from '@mobius/ui'
 import { CSS } from '../theme.js'
 import { boardAccess } from '../domain.js'
 import { createBoardRepository } from '../boardRepository.js'
@@ -129,38 +130,38 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
     close()
   }
 
-  const closeButton = <button type="button" className="kb-btn kb-btn-quiet kb-mc-btn" onClick={close}>Close</button>
+  const closeButton = <Button variant="ghost" onClick={close}>Close</Button>
   let body
   if (!item) {
     body = <div className="kb-mc-actions"><p className="kb-mc-note">There is nothing here to make a card from.</p>{closeButton}</div>
   } else if (phase.kind === 'done') {
     body = <div className="kb-mc-actions">
-      <button type="button" className="kb-btn kb-btn-primary kb-mc-btn" ref={openButton} onClick={() => open(true)}>Open card</button>
-      <button type="button" className="kb-btn kb-mc-btn kb-mc-secondary" onClick={() => open(false)}>Open board</button>
+      <Button ref={openButton} onClick={() => open(true)}>Open card</Button>
+      <Button variant="outline" onClick={() => open(false)}>Open board</Button>
       {closeButton}
     </div>
   } else if (loadFailed) {
     body = <div className="kb-mc-actions">
       <p className="kb-mc-note" role="alert">Your boards couldn’t be loaded.</p>
-      <button type="button" className="kb-btn kb-mc-btn kb-mc-secondary" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+      <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>Try again</Button>
       {closeButton}
     </div>
   } else if (!directory) {
-    body = <div className="kb-mc-actions"><p className="kb-mc-note"><span className="kb-loading-spinner kb-mc-spinner" aria-hidden="true" />Loading boards…</p>{closeButton}</div>
+    body = <div className="kb-mc-actions"><p className="kb-mc-note"><Spinner size={14} label="" className="kb-mc-spinner" />Loading boards…</p>{closeButton}</div>
   } else {
     const noBoards = directory.boards.length === 0
     const viewOnly = !noBoards && !directory.boards.some(entry => boardAccess(directory.byBoard[entry.id] || null, online).canWrite)
     body = <form className="kb-mc-form" onSubmit={make}>
       <label className="kb-mc-field">
         <span className="kb-mc-label">Card title</span>
-        <input className="kb-input kb-mc-input" value={title} maxLength={500} onChange={event => setTitle(event.target.value)}
+        <Input value={title} maxLength={500} onChange={event => setTitle(event.target.value)}
           placeholder="Card title" disabled={phase.kind === 'saving'} />
       </label>
       {noBoards ? <p className="kb-mc-note">{starting ? 'You have no boards yet. This starts “My board”.' : 'No boards are available offline yet. Reconnect to load your boards.'}</p>
         : <div className="kb-mc-row">
           <label className="kb-mc-field">
             <span className="kb-mc-label">Board</span>
-            <select className="kb-input kb-mc-input" value={boardId || ''} disabled={phase.kind === 'saving'}
+            <Select value={boardId || ''} disabled={phase.kind === 'saving'}
               onChange={event => { setBoardId(event.target.value); setColumnId(null); setPhase({ kind: 'form' }) }}>
               {boardId ? null : <option value="">Choose a board</option>}
               {directory.boards.map(entry => {
@@ -169,15 +170,15 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
                   {entry.title}{why.canWrite ? '' : ` (${why.status.toLowerCase().replace(/ —.*$/u, '')})`}
                 </option>
               })}
-            </select>
+            </Select>
           </label>
           <label className="kb-mc-field">
             <span className="kb-mc-label">List</span>
-            <select className="kb-input kb-mc-input" value={columnId || ''} onChange={event => setColumnId(event.target.value)}
+            <Select value={columnId || ''} onChange={event => setColumnId(event.target.value)}
               disabled={!lists.columns?.length || phase.kind === 'saving'}>
               {lists.columns?.length ? lists.columns.map(column => <option key={column.id} value={column.id}>{column.name}</option>)
                 : <option value="">{!boardId ? '—' : lists.failed ? 'Unavailable' : lists.columns ? 'No lists' : 'Loading…'}</option>}
-            </select>
+            </Select>
           </label>
         </div>}
       {viewOnly ? <p className="kb-mc-note">These boards are view only here, so a card can’t be added.</p> : null}
@@ -185,8 +186,8 @@ export default function MakeCard({ appId, session, readBoardDirectory }) {
       {boardId && lists.failed ? <p className="kb-mc-note" role="alert">This board couldn’t be read. <button type="button" className="kb-mc-link" onClick={() => setAttempt(n => n + 1)}>Try again</button></p> : null}
       {phase.kind === 'error' ? <p className="kb-mc-note kb-mc-error" role="alert">{phase.message}</p> : null}
       <div className="kb-mc-actions">
-        <button type="submit" className="kb-btn kb-btn-primary kb-mc-btn" disabled={!ready}>{phase.kind === 'saving' ? 'Making…' : 'Make card'}</button>
-        <button type="button" className="kb-btn kb-btn-quiet kb-mc-btn" onClick={close} disabled={phase.kind === 'saving'}>Cancel</button>
+        <Button type="submit" disabled={!ready}>{phase.kind === 'saving' ? 'Making…' : 'Make card'}</Button>
+        <Button variant="ghost" onClick={close} disabled={phase.kind === 'saving'}>Cancel</Button>
         <span className="kb-mc-note kb-mc-hint">{isClipped(item, window.location.origin) ? 'Description: the start of this reply, which is too long to fit whole' : NOTES_SAY[item.kind] || ''}</span>
       </div>
     </form>
