@@ -106,6 +106,7 @@ test('a card opened from a chat or notification is never covered by Share or the
   const board = readSource('ui/Board.jsx')
   assert.match(board, /\{!openCardId && <ShowSheet /, 'an open dialog would keep keyboard focus from the card')
   assert.match(board, /\{shareOpen && !openCardId && \(\s*<ShareSheet/)
+  assert.match(readSource('ui/card/OpenCard.jsx'), /if \(openCardGone\) closeCard\(\)/, 'a card deleted elsewhere no longer counts as open, or Share and Show would never open again')
 })
 
 test('sheets close with Close, never with the name of the Done list', () => {
