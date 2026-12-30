@@ -12,6 +12,7 @@ export function ShareSheet({ boardId, share, members, onMembersChange, onRefresh
   const [busyAction, setBusyAction] = useState(null)
   const [notice, setNotice] = useState(null) // {kind: 'ok'|'warn'|'error', text}
   const [inviteNotice, setInviteNotice] = useState(null)
+  const [linkNotice, setLinkNotice] = useState(null)
   const busy = busyAction !== null
   const hosted = !!share?.hosted
   const starting = !share || share.publishing
@@ -52,13 +53,13 @@ export function ShareSheet({ boardId, share, members, onMembersChange, onRefresh
 
   const makeInviteLink = async () => {
     if (busy) return
-    setBusyAction('link'); setNotice(null)
+    setBusyAction('link'); setLinkNotice(null)
     try {
       const res = await createInvite(share.oid, role)
       setInviteLink(res.invite || '')
       if (!res.invite) throw new Error('The invite link could not be created.')
     } catch (e) {
-      setNotice({ kind: 'error', text: String(e?.message || e) })
+      setLinkNotice({ kind: 'error', text: String(e?.message || e) })
     }
     setBusyAction(null)
   }
@@ -66,7 +67,7 @@ export function ShareSheet({ boardId, share, members, onMembersChange, onRefresh
   const copyInviteLink = async () => {
     let copied = false
     try { copied = await window.mobius?.clipboard?.writeText(inviteLink) } catch { /* reported below, like a refused copy */ }
-    setNotice(copied
+    setLinkNotice(copied
       ? { kind: 'ok', text: 'Invite link copied.' }
       : { kind: 'warn', text: 'Select the invite link to copy it.' })
   }
@@ -117,6 +118,7 @@ export function ShareSheet({ boardId, share, members, onMembersChange, onRefresh
             </div>
             <p className="m-section__description">Send this to any Möbius user — they paste it in Kanban to join.</p>
           </>}
+          {linkNotice && <Notice notice={linkNotice} />}
         </Section>
         <Section title="People">
           <div className="kb-people-list">
