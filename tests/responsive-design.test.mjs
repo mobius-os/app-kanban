@@ -102,6 +102,12 @@ test('on a phone an empty list offers Add a card in place, and choice sheets ris
   assert.match(phoneRules, /\.kb-sheet\.kb-switcher-panel \{ top: auto; bottom: 0; width: 100%;/)
 })
 
+test('a card opened from a chat or notification is never covered by Share or the Show sheet', () => {
+  const board = readSource('ui/Board.jsx')
+  assert.match(board, /\{!openCardId && <ShowSheet /, 'an open dialog would keep keyboard focus from the card')
+  assert.match(board, /\{shareOpen && !openCardId && \(\s*<ShareSheet/)
+})
+
 test('sheets close with Close, never with the name of the Done list', () => {
   assert.match(showSheet, /<Modal open=\{showOpen\} onClose=\{\(\) => setShowOpen\(false\)\} title="Show"/, 'the kit dialog brings its own Close button')
   assert.doesNotMatch(showSheet, />Done</)

@@ -63,7 +63,8 @@ export const filtersCss = `  /* All / Mine / Unassigned: a personal lens on the 
     .kb-show-chip { display: inline-flex; }
     .kb-presence-label { display: none; }
   }
-  .kb-show-sheet .m-dialog__body { display: flex; flex-direction: column; gap: 12px; }
+  /* The top padding leaves room for the first option's focus ring. */
+  .kb-show-sheet .m-dialog__body { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
   .kb-show-sheet .kb-view-switch { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0; background: transparent; }
   .kb-show-sheet .kb-view-option { justify-content: space-between; min-height: 46px; padding: 0 12px; font-size: 15px; font-weight: 560; }
   .kb-show-sheet .kb-view-option { border-color: transparent; border-radius: 8px; }

@@ -77,6 +77,7 @@ export default memo(function Board({
   const filters = useCardFilters()
   const { filtersOpen, setShowOpen, filterText, filterLabels, hasFilters } = filters
   // A notification can open a card while the Show sheet or Share covers the board.
+  // Neither is drawn over an open card: an open dialog would keep focus from it.
   useEffect(() => {
     if (!openCardId) return
     setShowOpen(false)
@@ -165,7 +166,7 @@ export default memo(function Board({
         onAllBoards={onAllBoards}
         setShareOpen={setShareOpen}
       />
-      <ShowSheet filters={filters} views={views} labelNames={board.labelNames} />
+      {!openCardId && <ShowSheet filters={filters} views={views} labelNames={board.labelNames} />}
       <BoardNotices boardView={boardView} changedIds={changedIds} onMarkAllSeen={() => markSeenRef.current([...changedIds])}
         availability={availability} capacity={capacity} recoveredCount={recoveredCount} recoveryButton={recoveryButton} />
       {board.columns.length > 0 && <ListBar board={board} access={access} scroll={scroll} listFolds={listFolds}
@@ -194,7 +195,7 @@ export default memo(function Board({
       <Lightbox boardId={boardId} share={share} previewAttachment={session.previewAttachment}
         setPreviewAttachment={session.setPreviewAttachment} lightboxRef={session.lightboxRef} />
 
-      {shareOpen && (
+      {shareOpen && !openCardId && (
         <ShareSheet
           boardId={boardId}
           share={share}

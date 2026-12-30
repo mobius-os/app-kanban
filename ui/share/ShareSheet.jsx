@@ -1,5 +1,5 @@
 // Turning sharing on, inviting people and removing them.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Input, Modal, Section, SegmentedControl } from '@mobius/ui'
 import { createInvite, inviteByHandle, inviteDeliveryNotice, revokeCollaborator, shareBoard } from '../../sync.js'
 import { memberRecords } from '../people/memberRecords.js'
@@ -64,11 +64,11 @@ export function ShareSheet({ boardId, share, members, onMembersChange, onRefresh
   }
 
   const copyInviteLink = async () => {
-    try {
-      const copied = await window.mobius?.clipboard?.writeText(inviteLink)
-      if (!copied) { setNotice({kind:'warn',text:'Select the invite link below to copy it.'}); return }
-      setNotice({ kind: 'ok', text: 'Invite link copied.' })
-    } catch { /* the read-only field remains selectable for manual copy */ }
+    let copied = false
+    try { copied = await window.mobius?.clipboard?.writeText(inviteLink) } catch { /* reported below, like a refused copy */ }
+    setNotice(copied
+      ? { kind: 'ok', text: 'Invite link copied.' }
+      : { kind: 'warn', text: 'Select the invite link to copy it.' })
   }
 
   return (
@@ -151,6 +151,9 @@ export function ShareSheet({ boardId, share, members, onMembersChange, onRefresh
 
 const NOTICE_TONES = { ok: 'success', warn: 'warning', error: 'danger' }
 
+// The dialog scrolls, so a message can land below its visible part.
 function Notice({ notice }) {
-  return <Alert className="kb-share-notice" tone={NOTICE_TONES[notice.kind]}>{notice.text}</Alert>
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }) }, [notice])
+  return <Alert ref={ref} className="kb-share-notice" tone={NOTICE_TONES[notice.kind]}>{notice.text}</Alert>
 }
