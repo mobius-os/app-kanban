@@ -352,25 +352,27 @@ class AgentToolTests(unittest.TestCase):
     row = next(row for row in json.loads(log.read_text()) if row['card'] == work['card']['id'])
     self.assertEqual(sorted(row['files'].values()), [4, 4])
 
-  def test_a_file_added_late_counts_for_an_hour_of_its_own(self):
+  def test_a_card_and_its_files_count_for_an_hour_from_the_last_call(self):
     log = self.data / 'apps' / str(APP_ID) / 'server' / 'agent-cards.json'
-    for name in ('a.txt', 'b.txt'):
-      (self.uploads / name).write_text('four')
+    (self.uploads / 'a.txt').write_text('four')
 
     def minutes_pass(minutes):
       log.write_text(json.dumps([{**row, 'at': row['at'] - minutes * 60} for row in json.loads(log.read_text())]))
 
-    self.add(requestId='ticket-1')
+    def files_counted(request_id):
+      self.add(requestId=request_id)
+      return sum(len(row['files']) for row in json.loads(log.read_text()))
+
+    # A file added late, and one first sent in a call that was refused.
+    self.add(requestId='late')
+    self.add(requestId='refused', files=['a.txt'], columnId='nowhere', status=404)
     minutes_pass(59)
-    self.add(requestId='ticket-1', files=['a.txt'])
+    self.add(requestId='late', files=['a.txt'])
+    self.assertEqual(self.add(requestId='refused', files=['a.txt'])['status'], 'saved')
     minutes_pass(59)
-    self.add(requestId='other')
-    self.assertEqual([len(row['files']) for row in json.loads(log.read_text())], [1, 0])
-    # The same file again is a retry and does not count for longer.
-    self.add(requestId='ticket-1', files=['a.txt'])
+    self.assertEqual(files_counted('other'), 2)
     minutes_pass(2)
-    self.add(requestId='last')
-    self.assertEqual([row['files'] for row in json.loads(log.read_text())], [{}, {}])
+    self.assertEqual(files_counted('last'), 0)
 
   def test_text_that_storage_would_refuse_is_kept_as_plain_bytes(self):
     (self.uploads / 'excel.csv').write_bytes('Größe;1'.encode('latin-1'))

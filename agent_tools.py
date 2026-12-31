@@ -148,10 +148,10 @@ def open_files(names, chat_id, card):
 
 def count_card(chat_id, card, sizes):
     """Count a card and its files (``sizes`` by file id) towards its chat's limit
-    for the hour, or refuse it. The same card or file again is a retry and counts
-    once; a new file keeps its card counting for another hour. A call refused
-    later still counts: giving its place back could let a call at the same moment
-    go uncounted. Kept in a file because every call runs in a process of its own."""
+    for the hour, or refuse it. The same card or file again is a retry: it counts
+    once, for an hour from the last call. A call refused later still counts:
+    giving its place back could let a call at the same moment go uncounted. Kept
+    in a file because every call runs in a process of its own."""
     path = Path(os.environ['APP_STORAGE_DIR']) / 'server' / 'agent-cards.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     now = time.time()
@@ -165,13 +165,12 @@ def count_card(chat_id, card, sizes):
         mine = [row for row in rows if row['chat'] == chat_id]
         row = next((row for row in mine if row['card'] == card), None)
         if row is None:
-            row = {'chat': chat_id, 'card': card, 'at': now, 'files': {}}
+            row = {'chat': chat_id, 'card': card, 'files': {}}
             rows.append(row)
             mine.append(row)
+        row['at'] = now  # this call may be the one that stores something
         for file_id, size in sizes.items():
-            if size > row['files'].get(file_id, -1):
-                row['files'][file_id] = size
-                row['at'] = now  # or a file added late would stop counting with the card's hour
+            row['files'][file_id] = max(row['files'].get(file_id, 0), size)
         if len(mine) > MAX_CHAT_CARDS:
             raise Refused(429, f'One chat can add {MAX_CHAT_CARDS} cards an hour, and this one has asked for that many. '
                                'No card was added. Try again later.')

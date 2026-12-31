@@ -112,9 +112,9 @@ does not apply. The card's id is derived from the chat, `boardId` and
 without a `requestId`, it is derived from the provider's id for that one tool
 call, which only covers the same call arriving twice. One chat can ask for 30
 cards and attach 100 MB of files an hour. The same `requestId` on another board
-is another card; a retry of the same card or file counts once; a file added
-later keeps its card counting for another hour; and a refused call counts too,
-so that no call can slip past the limit.
+is another card; a retry of the same card or file counts once, for an hour from
+the last call; and a refused call counts too, so that no call can slip past the
+limit.
 
 Kanban's service is public because other people's Kanban calls it, but only
 Möbius itself can reach the tools: it refuses HTTP requests for `tools/`, and
