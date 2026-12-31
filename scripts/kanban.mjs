@@ -1,70 +1,27 @@
 #!/usr/bin/env node
 // Thin command-line transport for the same repository the board screen uses.
 import { createBoardRepository } from '../boardRepository.js'
-import { configureSync, recoverMemberships } from '../sync.js'
+import { readFile, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
+import { MAX_ATTACHMENT_BYTES } from '../attachments.js'
 import { boardPath, createBoard, normalizeBoard, uid } from '../storage.js'
 import { isIsoDate } from '../domain.js'
 import { cardPullUrls, hasCardCompletion } from '../operations.js'
 import { parsePullRequestUrl, pullMatchesCard } from '../prMatching.js'
 import { PUBLICATION } from '../publication.js'
+import { attachBytes, MAX_FILE_NAME_CHARS } from './cardFiles.mjs'
+import { checked, createRequest, createStorage, openRepository, validId } from './platform.mjs'
 
 const base = process.env.API_BASE_URL
 const token = process.env.AGENT_TOKEN
 if (!base || !token) throw new Error('Run inside a Möbius agent turn.')
-async function request(path, options = {}) {
-  return fetch(new URL(path, base), { ...options, signal: AbortSignal.timeout(20000),
-    headers: { 'Content-Type': 'application/json', ...options.headers, Authorization: `Bearer ${token}` } })
-}
-async function checked(response) {
-  if (!response.ok) {
-    const error = new Error(`Kanban request failed (${response.status}): ${await response.text()}`)
-    if ([409, 412].includes(response.status)) error.code = 'conflict'
-    throw error
-  }
-  return response
-}
+const request = createRequest(base, token)
 const apps = await (await checked(await request('/api/apps/'))).json()
 const matches = apps.filter(app => app.slug === 'kanban')
 if (matches.length !== 1) throw new Error('Expected exactly one installed Kanban app.')
 const appId = matches[0].id
-configureSync(token, appId)
-const root = `/api/storage/apps/${appId}/`
-const storage = {
-  async getWithVersion(path) {
-    const response = await request(root + path, { headers: { 'X-Mobius-Version': '1' } })
-    if (response.status === 404) return { value: null, version: null }
-    await checked(response)
-    const version = response.headers.get('ETag')
-    if (!version) throw new Error('Storage read lacks a version; cannot safely change this board.')
-    return { value: await response.json(), version }
-  },
-  async durableWrite(path, value, condition = {}) {
-    const headers = { 'Content-Type': 'application/json' }
-    if (condition.ifMatch) headers['If-Match'] = condition.ifMatch
-    if (condition.ifNoneMatch) headers['If-None-Match'] = '*'
-    await checked(await request(root + path, { method: 'PUT', headers, body: JSON.stringify(value) }))
-  },
-  async set(path, value) { return this.durableWrite(path, value) },
-  async list(prefix) {
-    const entries = []
-    let cursor = null
-    do {
-      const query = new URLSearchParams(cursor ? { cursor } : {})
-      const page = await (await checked(await request(`/api/storage/apps-list/${appId}/${prefix}?${query}`))).json()
-      entries.push(...page.entries)
-      cursor = page.next_cursor
-    } while (cursor)
-    return entries
-  },
-}
-try {
-  await recoverMemberships(storage, request)
-} catch {
-  // Discovery is repairable; it must not make private boards depend on peers.
-  // The repository still requires authority confirmation for every shared write.
-  console.error('Membership discovery unavailable; using recorded board authorities.')
-}
-const repository = createBoardRepository({ storage, request, via: 'agent' })
+const storage = createStorage(request, appId)
+const repository = await openRepository({ request, storage, token, appId })
 const [command, boardId, cardIdArg] = process.argv.slice(2)
 async function input() {
   let raw = ''
@@ -72,10 +29,6 @@ async function input() {
   return JSON.parse(raw)
 }
 const labels = new Set(['none', 'red', 'amber', 'green', 'blue', 'purple', 'pink'])
-const reservedIds = new Set(['__proto__', 'prototype', 'constructor'])
-const validId = value => typeof value === 'string'
-  && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/.test(value)
-  && !reservedIds.has(value)
 function normalizedAssignee(value) {
   const normalized = String(value || '').trim().replace(/^@/u, '').toLocaleLowerCase()
   return normalized === 'me' ? null : normalized
@@ -136,6 +89,21 @@ async function completeMatchingCard(data) {
   })
   return { status: alreadySaved ? 'already-saved' : 'saved', boardId: match.board.id,
     cardId: match.card.id, card: saved.doc.cards[match.card.id] }
+}
+async function attachFile(boardId, data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !validId(data.cardId) || typeof data.path !== 'string' || !data.path) {
+    throw new Error('cardId and the path of a local file are required.')
+  }
+  if (data.id !== undefined && !validId(data.id)) throw new Error('id must be a safe non-empty string.')
+  if (data.name !== undefined && (typeof data.name !== 'string' || !data.name.trim())) throw new Error('name must be a non-empty string.')
+  const info = await stat(data.path)
+  if (!info.isFile()) throw new Error('path is not a file.')
+  if (info.size > MAX_ATTACHMENT_BYTES) throw new Error('That file is larger than 5 MB.')
+  const { status, card, ...saved } = await attachBytes({ repository, storage, request }, {
+    boardId, cardId: data.cardId, id: data.id || uid(),
+    name: (data.name?.trim() || basename(data.path)).slice(0, MAX_FILE_NAME_CHARS), bytes: await readFile(data.path),
+  })
+  return { status, appId, boardId, cardId: data.cardId, ...saved, card }
 }
 // Finish the search before changing any card. GitHub may return partial
 // results with HTTP 200, or the result set may move between pages. A row that
@@ -364,11 +332,13 @@ try {
     const cardId = op.card?.id || op.cardId
     result = { status: 'saved', appId, boardId, cardId, authority: saved.authority,
       version: saved.version, card: saved.doc.cards[cardId] }
+  } else if (command === 'attach-file' && validId(boardId)) {
+    result = await attachFile(boardId, await input())
   } else if (command === 'complete-matching-card') {
     result = await completeMatchingCard(await input())
   } else if (command === 'sync-open-prs') {
     result = await syncOpenPrs(process.argv.includes('--dry-run'))
-  } else throw new Error('Usage: kanban.mjs list | create-board < input.json | read BOARD_ID | read-card BOARD_ID CARD_ID | add-card/update-card/move-card/set-checklist-item/add-checklist-item/rename-checklist-item/remove-checklist-item BOARD_ID < input.json | complete-matching-card < input.json | sync-open-prs [--dry-run]')
+  } else throw new Error('Usage: kanban.mjs list | create-board < input.json | read BOARD_ID | read-card BOARD_ID CARD_ID | add-card/update-card/move-card/set-checklist-item/add-checklist-item/rename-checklist-item/remove-checklist-item/attach-file BOARD_ID < input.json | complete-matching-card < input.json | sync-open-prs [--dry-run]')
   console.log(JSON.stringify(result, null, 2))
 } catch (error) {
   console.error(JSON.stringify({ status: 'not-confirmed', error: error.message }))

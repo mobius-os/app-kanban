@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 import httpx
+import agent_tools
 from collaboration.service import Service, Failure
 from collaboration.mentions import PushOutcomeUnknown
 
@@ -58,6 +59,8 @@ async def owner_label():
 
 
 async def dispatch(request):
+    if agent_tools.is_tool_path(request.get('path', '')):
+        return await agent_tools.handle(request)
     path = str(request.get('path', '')).strip('/')
     owner_name = '' if path.startswith('peer/') else await owner_label()
 

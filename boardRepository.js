@@ -139,7 +139,7 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     const doc = normalizeBoard(state.doc)
     if (!doc) throw new Error('Board not found or unavailable.')
     return { doc, version: state.version, authority: entry ? 'shared' : 'private',
-      ...(entry ? { host: entry.host, oid: entry.oid } : {}) }
+      ...(entry ? { host: entry.host, oid: entry.oid, role: entry.role } : {}) }
   }
 
   async function list() {
@@ -148,7 +148,7 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     async function describeBoard(id) {
       try {
         const state = await read(id)
-        return { id, title: state.doc.title, authority: state.authority,
+        return { id, title: state.doc.title, authority: state.authority, ...(state.role ? { role: state.role } : {}),
           columns: state.doc.columns.map(({ id, name }) => ({ id, name })) }
       } catch (error) {
         // Discovery is partial, but authority is not: retain the failed board
@@ -218,7 +218,11 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     const apply = doc => {
       if (!entry && doc[PUBLICATION]) throw publicationPending()
       refuseInvalidOperation(doc, boardOp)
-      if (boardOp.type === 'add-card' && Object.hasOwn(doc.cards, boardOp.card.id)) return doc
+      if (boardOp.type === 'add-card' && Object.hasOwn(doc.cards, boardOp.card.id)) {
+        // A concurrent retry added it after this call's first attempt; it records its history.
+        change = null
+        return doc
+      }
       const before = cardSnapshot(doc, cardId)
       const cardIds = Object.keys(doc.cards)
       const filesBefore = boardFiles(doc)
@@ -515,5 +519,5 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     throw boardError('Could not save the comment after repeated conflicts.', 'comment-conflict')
   }
 
-  return { list, read, mutate, readCard, saveNotes, addComment }
+  return { list, read, mutate, readCard, saveNotes, addComment, authority }
 }

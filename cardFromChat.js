@@ -11,7 +11,7 @@ export const MAX_SUGGESTED_TITLE = 60
 const UNSAFE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu
 const ID = /^[A-Za-z0-9_-]{1,128}$/u
 
-const plain = value => String(value ?? '').replace(/\r\n?/gu, '\n').replace(UNSAFE, '')
+export const plain = value => String(value ?? '').replace(/\r\n?/gu, '\n').replace(UNSAFE, '')
 const safeId = value => (typeof value === 'string' || Number.isSafeInteger(value)) && ID.test(String(value)) ? String(value) : ''
 
 // The shell's item as this component uses it, or null when it carries nothing

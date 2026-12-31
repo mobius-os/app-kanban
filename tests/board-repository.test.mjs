@@ -200,6 +200,21 @@ test('discovery bounds simultaneous reads without losing order or unavailable bo
   assert.ok(peak > 1 && peak <= 6, 'peak simultaneous reads: ' + peak)
 })
 
+test('discovery names the role on each shared board from the read it already made', async () => {
+  const f = fixture(true)
+  const roles = { edit: 'editor', look: 'viewer' }
+  let lookups = 0
+  f.storage.list = async () => []
+  f.storage.getWithVersion = async path => {
+    assert.equal(path, 'shared.json')
+    lookups++
+    return { value: { byBoard: Object.fromEntries(Object.entries(roles).map(([id, role]) => [id, { ...f.entry, oid: id, role }])) }, version: 'map' }
+  }
+  const rows = await createBoardRepository(f).list()
+  assert.deepEqual(rows.map(row => [row.id, row.role]), [['edit', 'editor'], ['look', 'viewer']])
+  assert.equal(lookups, 3) // The directory, then one for each board.
+})
+
 test('discovery starts the next board as soon as any slot frees, while other reads are still open', async () => {
   const f = fixture()
   const ids = Array.from({ length: 8 }, (_, index) => 'board-' + index)
@@ -227,4 +242,22 @@ test('discovery starts the next board as soon as any slot frees, while other rea
   assert.deepEqual(started, ids)
   for (const id of ids.toReversed()) finish[id]()
   assert.deepEqual((await listing).map(row => row.id), ids)
+})
+
+test('an add that a concurrent retry already landed records no second history entry', async () => {
+  const f = fixture()
+  const { getWithVersion, durableWrite } = f.storage
+  let raced = false
+  const storage = { ...f.storage, async durableWrite(path, doc) {
+    if (path === 'boards/b.json' && !raced) {
+      raced = true
+      await durableWrite(path, doc)
+      throw Object.assign(new Error('Changed.'), { code: 'conflict' })
+    }
+    return durableWrite(path, doc)
+  } }
+  const saved = await createBoardRepository({ storage, request: f.request }).mutate('b', op)
+  assert.equal(saved.doc.cards.new.title, 'New')
+  assert.equal(saved.activity.status, 'none')
+  assert.equal((await getWithVersion('activity/b/new.json')).value, null)
 })

@@ -251,6 +251,8 @@ def agent_request(actor):
     (scripts/kanban.mjs) and delegated helpers call with an owner or delegated
     token. A member's deployment forwards this as `via` for its own requests;
     the board host trusts it exactly as far as it trusts that member's `by`.
+    Kanban's agent tools (scripts/agentTools.mjs) carry the app's token like the
+    frame does, so they say so themselves with `?via=agent` (see handle).
     """
     return actor.get('scope') == 'owner' or bool(actor.get('delegated'))
 
@@ -1249,7 +1251,7 @@ class Service:
 
     async def board_operation(self, host, oid, op, body, *, agent=False):
         """Run a board operation for this deployment's owner. `agent` comes from the
-        authenticated caller (agent_request), never from the request body."""
+        authenticated caller (agent_request, `?via=agent`), never from the request body."""
         check(host,HOST,'board host'); check(oid,ID,'board id')
         body = {k:v for k,v in body.items() if k != 'via'}
         actor = {'host':self.host,'name':self.owner_name,'member_id':self.host,'via':'agent' if agent else ''}
@@ -1312,7 +1314,7 @@ class Service:
                     await self.deliver_mentions(path[1])
             else:
                 self.owner(actor,write=method!='GET')
-                agent=agent_request(actor)
+                agent=agent_request(actor) or query_value('via')=='agent'
                 if not path or path[0]!='boards': fail(404,'route-missing','No such Kanban route.')
                 p=path[1:]
                 if not p and method=='POST': result=self.new_board(body)
