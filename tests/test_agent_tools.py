@@ -101,7 +101,13 @@ class Platform:
       expected = handler.headers.get('If-Match')
       if (handler.headers.get('If-None-Match') and path in self.files) or (expected and expected != version):
         return handler.answer(412, {'detail': 'Changed.'})
-      self.files[path] = json.loads(body) if path.endswith('.json') else body
+      # As app storage does: text must be UTF-8 and JSON must be valid.
+      try:
+        if handler.headers.get('Content-Type', '').startswith('text/'):
+          body.decode()
+        self.files[path] = json.loads(body) if path.endswith('.json') else body
+      except ValueError:
+        return handler.answer(400, {'detail': 'Not valid.'})
       self.versions[path] = self.versions.get(path, 0) + 1
       return handler.answer(204)
 
@@ -305,12 +311,12 @@ class AgentToolTests(unittest.TestCase):
     log = self.data / 'apps' / str(APP_ID) / 'server' / 'agent-cards.json'
 
     def seed(rows):
-      log.write_text(json.dumps([{'chat': CHAT, 'card': f'c{n}', 'at': time.time() - age, 'bytes': size}
+      log.write_text(json.dumps([{'chat': CHAT, 'card': f'c{n}', 'at': time.time() - age, 'files': {'f': size}}
                                  for n, (age, size) in enumerate(rows)]))
 
     first = self.add(requestId='first')
     [counted] = json.loads(log.read_text())
-    self.assertEqual((counted['chat'], counted['card'], counted['bytes']), (CHAT, first['card']['id'], 0))
+    self.assertEqual((counted['chat'], counted['card'], counted['files']), (CHAT, first['card']['id'], {}))
     seed([(60, 0)] * 29)
     self.add(requestId='last')
     self.assertIn('30 cards an hour', self.add(requestId='more', status=429)['detail'])
@@ -327,6 +333,38 @@ class AgentToolTests(unittest.TestCase):
     log.write_text('[{"chat"')  # cut short
     self.add(requestId='after')
     self.assertEqual(len(self.cards()), 6)
+
+  def test_nothing_reused_gets_past_the_limit(self):
+    log = self.data / 'apps' / str(APP_ID) / 'server' / 'agent-cards.json'
+    self.platform.files['boards/home.json'] = board('Home')
+    for name in ('a.txt', 'b.txt'):
+      (self.uploads / name).write_text('four')
+    # The same requestId, or the same provider call, on another board is another card.
+    work = self.add(requestId='ticket-1', files=['a.txt'])
+    home = self.add(requestId='ticket-1', files=['a.txt'], boardId='home')
+    self.assertEqual((home['status'], home['attachedFiles']), ('saved', ['a.txt']))
+    self.assertNotEqual(work['card']['id'], home['card']['id'])
+    self.assertNotEqual(self.add()['card']['id'], self.add(boardId='home')['card']['id'])
+    self.assertEqual(len(json.loads(log.read_text())), 4)
+    # Another file on the same card adds to it, and the same one does not.
+    for files in (['b.txt'], ['b.txt'], ['a.txt', 'b.txt']):
+      self.add(requestId='ticket-1', files=files)
+    row = next(row for row in json.loads(log.read_text()) if row['card'] == work['card']['id'])
+    self.assertEqual(sorted(row['files'].values()), [4, 4])
+
+  def test_text_that_storage_would_refuse_is_kept_as_plain_bytes(self):
+    (self.uploads / 'excel.csv').write_bytes('Größe;1'.encode('latin-1'))
+    (self.uploads / 'half.json').write_text('{"a":')
+    (self.uploads / 'good.json').write_text('{"a": 1}')
+    (self.uploads / 'good.csv').write_text('Größe;1')
+    added = self.add(files=['excel.csv', 'half.json', 'good.json', 'good.csv'])
+    self.assertEqual(added['failedFiles'], [])
+    [card] = self.cards().values()
+    self.assertEqual({file['name']: file['mime'] for file in card['attachments']}, {
+      'excel.csv': 'application/octet-stream', 'half.json': 'application/octet-stream',
+      'good.json': 'application/json', 'good.csv': 'text/csv'})
+    kept = next(file for file in card['attachments'] if file['name'] == 'excel.csv')
+    self.assertEqual(self.platform.files[kept['path']], 'Größe;1'.encode('latin-1'))
 
   def test_calls_at_the_same_moment_keep_every_card_and_repeat_none(self):
     with ThreadPoolExecutor(6) as pool:

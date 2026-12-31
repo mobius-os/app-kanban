@@ -16,7 +16,8 @@ Two tools do the common part without the helper: `list_boards` and `add_card`
 chats of apps the owner allowed. In a chat without shell access they are all
 there is: they cannot read or change existing cards. Give `add_card` a
 `requestId` and repeat the same one, in the same chat, when an answer was
-unclear. Its `files` are names of files uploaded to this chat. Check
+unclear. Its `files` are names of files uploaded to this chat, attached exactly
+as they are, including a photo's location if it has one. Check
 `failedFiles` in the answer: the card was added without those.
 
 ## Normal path
@@ -62,7 +63,9 @@ Commands and stdin shapes:
 - `move-card BOARD_ID`: `{"cardId":"...","toColumnId":"...","beforeCardId":null}`
 - `attach-file BOARD_ID`: `{"cardId":"...","path":"/local/file.png","name":"optional shown name","id":"optional-stable-id"}`
   attaches a local file (an image, PDF, document; at most 5 MB, 8 files a
-  card) the same way the board screen does, so an image previews on the card.
+  card), and an image previews on the card. The file is kept exactly as it is:
+  unlike the board screen, this neither shrinks a photo nor removes what is
+  stored in it, such as where it was taken. On a shared board everyone gets it.
   Retrying with the same `id` answers `already-saved` instead of a duplicate.
 - `set-checklist-item BOARD_ID`: `{"cardId":"...","itemId":"...","done":true}`
 - `add-checklist-item BOARD_ID`: `{"cardId":"...","text":"...","itemId":"optional-stable-id","done":false}`

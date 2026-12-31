@@ -1,6 +1,8 @@
 // Saves a file's bytes where the board screen keeps attachments (app storage
 // for a private board, the host's asset store for a shared one), then joins it
-// to the card. The browser's counterpart is saveCardAttachment (attachments.js).
+// to the card. The browser's counterpart is saveCardAttachment (attachments.js),
+// which also makes images smaller and drops their metadata; here every file is
+// kept exactly as it is.
 import { attachmentPath, MAX_CARD_ATTACHMENTS, normalizeAttachmentMime } from '../attachments.js'
 import { putSharedAsset } from '../sync.js'
 
@@ -16,12 +18,24 @@ function sniffMime(bytes, name) {
   if (starts(0x52, 0x49, 0x46, 0x46) && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp'
   if (starts(0x25, 0x50, 0x44, 0x46)) return 'application/pdf'
   const ext = String(name).toLowerCase().split('.').pop()
-  return normalizeAttachmentMime({ type: {
+  return storable(bytes, normalizeAttachmentMime({ type: {
     txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json', zip: 'application/zip',
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  }[ext] || '' })
+  }[ext] || '' }))
+}
+// App storage takes only UTF-8 as text and only valid JSON as JSON (a CSV from
+// Excel is often neither). Anything else is kept as plain bytes, unchanged.
+function storable(bytes, mime) {
+  if (!mime.startsWith('text/') && mime !== 'application/json') return mime
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+    if (mime === 'application/json') JSON.parse(text)
+    return mime
+  } catch {
+    return normalizeAttachmentMime({})
+  }
 }
 function imageSize(bytes, mime) {
   try {

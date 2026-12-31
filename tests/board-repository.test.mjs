@@ -200,6 +200,21 @@ test('discovery bounds simultaneous reads without losing order or unavailable bo
   assert.ok(peak > 1 && peak <= 6, 'peak simultaneous reads: ' + peak)
 })
 
+test('discovery names the role on each shared board from the read it already made', async () => {
+  const f = fixture(true)
+  const roles = { edit: 'editor', look: 'viewer' }
+  let lookups = 0
+  f.storage.list = async () => []
+  f.storage.getWithVersion = async path => {
+    assert.equal(path, 'shared.json')
+    lookups++
+    return { value: { byBoard: Object.fromEntries(Object.entries(roles).map(([id, role]) => [id, { ...f.entry, oid: id, role }])) }, version: 'map' }
+  }
+  const rows = await createBoardRepository(f).list()
+  assert.deepEqual(rows.map(row => [row.id, row.role]), [['edit', 'editor'], ['look', 'viewer']])
+  assert.equal(lookups, 3) // The directory, then one for each board.
+})
+
 test('discovery starts the next board as soon as any slot frees, while other reads are still open', async () => {
   const f = fixture()
   const ids = Array.from({ length: 8 }, (_, index) => 'board-' + index)

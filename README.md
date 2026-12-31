@@ -105,11 +105,15 @@ boards.
 
 `files` names files uploaded to the calling chat, whose id comes from Möbius and
 never from the input. Links, hidden files, folders and paths are not attached,
-and a file that cannot be attached never costs the card. The card's id is
-derived from the chat and `requestId`, so a retry answers `already-saved`;
+and a file that cannot be attached never costs the card. Files are kept exactly
+as they are; the board screen's resizing, which also drops a photo's metadata,
+does not apply. The card's id is derived from the chat, `boardId` and
+`requestId`, so a retry answers `already-saved`;
 without a `requestId`, it is derived from the provider's id for that one tool
 call, which only covers the same call arriving twice. One chat can ask for 30
-cards and attach 100 MB of files an hour; a retry of the same card counts once.
+cards and attach 100 MB of files an hour. The same `requestId` on another board
+is another card; a retry of the same card or file counts once; and a refused
+call counts too, so that no call can slip past the limit.
 
 Kanban's service is public because other people's Kanban calls it, but only
 Möbius itself can reach the tools: it refuses HTTP requests for `tools/`, and

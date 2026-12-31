@@ -35,12 +35,12 @@ const shellPath = (appId, boardId, cardId) => {
 
 async function listBoards({ repository }) {
   const boards = await repository.list()
-  return { boards: await Promise.all(boards.map(async board => {
+  return { boards: boards.map(board => {
     if (board.status === 'unavailable') return { id: board.id, status: 'unavailable' }
     const shared = board.authority === 'shared'
-    const canAddCards = !shared || (await repository.authority(board.id))?.role === 'editor'
+    const canAddCards = !shared || board.role === 'editor'
     return { id: board.id, title: board.title, status: 'ok', shared, canAddCards, columns: board.columns }
-  })) }
+  }) }
 }
 
 function readCard({ boardId, columnId, title, notes = '', ...others }) {

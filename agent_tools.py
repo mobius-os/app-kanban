@@ -68,14 +68,14 @@ def tool_call(request):
     return tool, body['arguments'], call
 
 
-def card_id(call, request_id):
-    """The same id for the same request from the same chat, so a retry never
-    adds a second card. Without a ``requestId`` it is the provider's own id for
-    this tool call."""
+def card_id(call, board, request_id):
+    """The same id for the same request from the same chat for the same board, so
+    a retry never adds a second card and one id is never two cards. Without a
+    ``requestId`` it is the provider's own id for this tool call."""
     if request_id is not None:
-        source = ['request', call['chat_id'], request_id]
+        source = ['request', call['chat_id'], board, request_id]
     elif isinstance(call.get('call_id'), str) and call['call_id']:
-        source = ['call', call['chat_id'], str(call.get('provider')), call['call_id']]
+        source = ['call', call['chat_id'], board, str(call.get('provider')), call['call_id']]
     else:
         return f'agent-{uuid.uuid4().hex}'
     return f'agent-{digest(source)}'
@@ -146,10 +146,12 @@ def open_files(names, chat_id, card):
     return files
 
 
-def count_card(chat_id, card, size):
-    """Count a card towards its chat's limit for the hour, or refuse it. The same
-    card again is a retry: it counts once, with the larger of its files. Kept in
-    a file because every call runs in a process of its own."""
+def count_card(chat_id, card, sizes):
+    """Count a card and its files (``sizes`` by file id) towards its chat's limit
+    for the hour, or refuse it. The same card or file again is a retry and counts
+    once. A call refused later still counts: giving its place back could let a
+    call at the same moment go uncounted. Kept in a file because every call runs
+    in a process of its own."""
     path = Path(os.environ['APP_STORAGE_DIR']) / 'server' / 'agent-cards.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     now = time.time()
@@ -163,14 +165,15 @@ def count_card(chat_id, card, size):
         mine = [row for row in rows if row['chat'] == chat_id]
         row = next((row for row in mine if row['card'] == card), None)
         if row is None:
-            row = {'chat': chat_id, 'card': card, 'at': now, 'bytes': 0}
+            row = {'chat': chat_id, 'card': card, 'at': now, 'files': {}}
             rows.append(row)
             mine.append(row)
-        row['bytes'] = max(row['bytes'], size)
+        for file_id, size in sizes.items():
+            row['files'][file_id] = max(row['files'].get(file_id, 0), size)
         if len(mine) > MAX_CHAT_CARDS:
             raise Refused(429, f'One chat can add {MAX_CHAT_CARDS} cards an hour, and this one has asked for that many. '
                                'No card was added. Try again later.')
-        if sum(row['bytes'] for row in mine) > MAX_CHAT_FILE_BYTES:
+        if sum(sum(row['files'].values()) for row in mine) > MAX_CHAT_FILE_BYTES:
             raise Refused(429, 'One chat can attach 100 MB of files an hour, and these would go over it. '
                                'No card was added. Add it without files, or try again later.')
         file.seek(0)
@@ -211,12 +214,12 @@ async def run_tool(request):
     request_id = arguments.pop('requestId', None)
     if request_id is not None and not (isinstance(request_id, str) and REQUEST_ID.fullmatch(request_id)):
         raise Refused(400, 'requestId can be 1 to 100 letters, digits, dots, colons, dashes or underscores.')
-    card = card_id(call, request_id)
+    card = card_id(call, arguments.get('boardId'), request_id)
     files = open_files(names, call['chat_id'], card)
     descriptors = [file['fd'] for file in files if 'fd' in file]
     try:
-        sizes = [os.fstat(descriptor).st_size for descriptor in descriptors]
-        count_card(call['chat_id'], card, sum(size for size in sizes if size <= MAX_FILE_BYTES))
+        sizes = {file['id']: os.fstat(file['fd']).st_size for file in files if 'fd' in file}
+        count_card(call['chat_id'], card, {key: size for key, size in sizes.items() if size <= MAX_FILE_BYTES})
         result = await run_script({'tool': tool, 'arguments': arguments, 'cardId': card, 'files': files}, descriptors)
     finally:
         for descriptor in descriptors:

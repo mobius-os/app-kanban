@@ -139,7 +139,7 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     const doc = normalizeBoard(state.doc)
     if (!doc) throw new Error('Board not found or unavailable.')
     return { doc, version: state.version, authority: entry ? 'shared' : 'private',
-      ...(entry ? { host: entry.host, oid: entry.oid } : {}) }
+      ...(entry ? { host: entry.host, oid: entry.oid, role: entry.role } : {}) }
   }
 
   async function list() {
@@ -148,7 +148,7 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     async function describeBoard(id) {
       try {
         const state = await read(id)
-        return { id, title: state.doc.title, authority: state.authority,
+        return { id, title: state.doc.title, authority: state.authority, ...(state.role ? { role: state.role } : {}),
           columns: state.doc.columns.map(({ id, name }) => ({ id, name })) }
       } catch (error) {
         // Discovery is partial, but authority is not: retain the failed board

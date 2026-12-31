@@ -266,12 +266,12 @@
               "minLength": 1,
               "maxLength": 255
             },
-            "description": "Names of files uploaded to this chat to attach: the plain file name, not a path. At most 5 MB each."
+            "description": "Names of files uploaded to this chat to attach: the plain file name, not a path. At most 5 MB each. They are attached exactly as they are, including a photo's location if it has one."
           },
           "requestId": {
             "type": "string",
             "pattern": "^[A-Za-z0-9._:-]{1,100}$",
-            "description": "Your own id for this one card, the same on every retry. It counts only within this chat."
+            "description": "Your own id for this one card, the same on every retry. It counts only within this chat and board."
           }
         },
         "required": [
