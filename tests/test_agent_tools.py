@@ -6,6 +6,7 @@ under temporary folders; no live platform or board is contacted.
 """
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -17,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import httpx
@@ -397,6 +399,20 @@ class AgentToolTests(unittest.TestCase):
     for card_id in self.cards():
       entries = self.platform.files[f'activity/work/{card_id}.json']['entries']
       self.assertEqual([entry['type'] for entry in entries], ['created'])
+
+  def test_a_call_that_waits_for_another_keeps_what_it_counted(self):
+    import agent_tools
+    storage = self.data / 'apps' / str(APP_ID)
+    log, lock = storage / 'server' / 'agent-cards.json', fcntl.flock
+
+    def lock_after_another_call(file, how):
+      log.write_text(json.dumps([{'chat': CHAT, 'card': 'other', 'files': {'f': 5}, 'at': time.time()}]))
+      lock(file, how)
+
+    with mock.patch.dict(os.environ, APP_STORAGE_DIR=str(storage)), \
+         mock.patch('fcntl.flock', lock_after_another_call):
+      agent_tools.count_card(CHAT, 'mine', {})
+    self.assertEqual([(row['card'], row['files']) for row in json.loads(log.read_text())], [('other', {'f': 5}), ('mine', {})])
 
   def test_anything_but_a_tool_call_is_refused(self):
     arguments = {'boardId': 'work', 'columnId': 'todo', 'title': 'Forged'}

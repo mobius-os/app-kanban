@@ -154,9 +154,9 @@ def count_card(chat_id, card, sizes):
     in a file because every call runs in a process of its own."""
     path = Path(os.environ['APP_STORAGE_DIR']) / 'server' / 'agent-cards.json'
     path.parent.mkdir(parents=True, exist_ok=True)
-    now = time.time()
     with open(path, 'a+', encoding='utf-8') as file:
         fcntl.flock(file, fcntl.LOCK_EX)
+        now = time.time()  # read with the lock held, or a call just before this one looks like the future
         file.seek(0)
         try:
             rows = [row for row in json.load(file) if 0 <= now - row['at'] < HOUR_S]
