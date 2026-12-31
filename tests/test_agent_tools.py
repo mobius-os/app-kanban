@@ -352,6 +352,26 @@ class AgentToolTests(unittest.TestCase):
     row = next(row for row in json.loads(log.read_text()) if row['card'] == work['card']['id'])
     self.assertEqual(sorted(row['files'].values()), [4, 4])
 
+  def test_a_file_added_late_counts_for_an_hour_of_its_own(self):
+    log = self.data / 'apps' / str(APP_ID) / 'server' / 'agent-cards.json'
+    for name in ('a.txt', 'b.txt'):
+      (self.uploads / name).write_text('four')
+
+    def minutes_pass(minutes):
+      log.write_text(json.dumps([{**row, 'at': row['at'] - minutes * 60} for row in json.loads(log.read_text())]))
+
+    self.add(requestId='ticket-1')
+    minutes_pass(59)
+    self.add(requestId='ticket-1', files=['a.txt'])
+    minutes_pass(59)
+    self.add(requestId='other')
+    self.assertEqual([len(row['files']) for row in json.loads(log.read_text())], [1, 0])
+    # The same file again is a retry and does not count for longer.
+    self.add(requestId='ticket-1', files=['a.txt'])
+    minutes_pass(2)
+    self.add(requestId='last')
+    self.assertEqual([row['files'] for row in json.loads(log.read_text())], [{}, {}])
+
   def test_text_that_storage_would_refuse_is_kept_as_plain_bytes(self):
     (self.uploads / 'excel.csv').write_bytes('Größe;1'.encode('latin-1'))
     (self.uploads / 'half.json').write_text('{"a":')
