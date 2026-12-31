@@ -147,7 +147,9 @@ export function useBoardWrites({ boardId, share, online, queuedCount, noteActivi
           {
             onLanded: (landed, remaining) => {
               pendingEntriesRef.current = remaining
-              if (!alive || dragRef.current) return
+              // A newer edit is in neither copy yet. It redraws the board once
+              // it is saved or, if it joins the queue, once it is replayed.
+              if (!alive || dragRef.current || pendingRef.current > 0) return
               const rendered = remaining.reduce(
                 (doc, entry) => applyBoardOp(doc, entry.op) || doc,
                 structuredClone(confirmedSharedRef.current?.doc || landed),
@@ -168,9 +170,11 @@ export function useBoardWrites({ boardId, share, online, queuedCount, noteActivi
           try {
             const fresh = await createBoardRepository({ storage: window.mobius.storage }).read(boardId)
             if (fresh.authority === 'shared') confirmedSharedRef.current = rememberSharedState(confirmedSharedRef.current, shareRef.current, fresh)
-            const rendered = applyPendingBoardOps(confirmedSharedRef.current?.doc || fresh.doc, result.entries)
-            boardRef.current = rendered
-            setBoard(rendered)
+            if (pendingRef.current === 0) {
+              const rendered = applyPendingBoardOps(confirmedSharedRef.current?.doc || fresh.doc, result.entries)
+              boardRef.current = rendered
+              setBoard(rendered)
+            }
             setSyncNote(`${result.discarded} rejected change${result.discarded === 1 ? '' : 's'} saved for recovery`)
           } catch (error) {
             confirmedSharedRef.current = null
