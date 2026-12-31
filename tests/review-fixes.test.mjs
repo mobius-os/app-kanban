@@ -99,6 +99,66 @@ test('a shared snapshot received during a canceled drag renders after the next v
   cleanup?.()
 })
 
+for (const outcome of ['landed', 'rejected']) {
+  test(`a card added while a queued change is being sent stays on screen (${outcome})`, async () => {
+    const source = readSource('ui/sync/useBoardWrites.js')
+    const hook = source.slice(source.indexOf('export function')).replace('export function', 'return function')
+    const storage = memoryStorage()
+    const card = id => ({ ...boardDoc().cards.a, id, title: id })
+    const queued = await enqueuePendingBoardOp('board', { type: 'add-card', columnId: 'todo', card: card('offline') }, storage)
+    let saved = boardDoc()
+    let answer
+    const replayHeld = new Promise(resolve => { answer = resolve })
+    let first = true
+    const repository = {
+      async mutate(boardId, operation) {
+        if (first) {
+          first = false
+          await replayHeld
+          if (outcome === 'rejected') throw Object.assign(new Error('refused'), { code: 'rejected' })
+        }
+        saved = applyBoardOp(structuredClone(saved), operation)
+        return { authority: 'private', doc: structuredClone(saved) }
+      },
+      read: async () => ({ authority: 'private', doc: structuredClone(saved) }),
+    }
+    const ref = current => ({ current })
+    const drawn = []
+    const store = {
+      boardRef: ref(applyPendingBoardOps(saved, [queued])), shareRef: ref(null), onlineRef: ref(true), availabilityRef: ref({ kind: 'ready' }),
+      writeChain: ref(Promise.resolve()), pendingRef: ref(0), pendingEntriesRef: ref([queued]), confirmedSharedRef: ref(null),
+      replayingRef: ref(false), dragRef: ref(null), setBoard: doc => drawn.push(Object.keys(doc.cards)),
+      setSyncNote() {}, setQueuedCount() {}, setRecoveredCount() {},
+    }
+    let retry
+    const scope = {
+      useCallback: callback => callback, useEffect: run => run(), window: { mobius: { online: true, storage } },
+      applyPendingBoardOps, boardAccess, applyBoardOp, rememberSharedState,
+      enqueuePendingBoardOp: (id, op) => enqueuePendingBoardOp(id, op, storage),
+      replayPendingBoardOps: (id, mutate, options) => replayPendingBoardOps(id, mutate, { ...options, storage }),
+      createBoardRepository: () => repository, getBoard: async () => structuredClone(saved),
+      isRetryableBoardError: () => false, replayOutcomeForBoardError: error => ({ status: 'discarded', error }),
+      setInterval: callback => { retry = callback },
+    }
+    const useBoardWrites = Function(...Object.keys(scope), hook)(...Object.values(scope))
+    const { mutate } = useBoardWrites({ boardId: 'board', share: null, online: true, queuedCount: 1,
+      noteActivity() {}, setSavedTick() {}, markSeenRef: ref(() => {}), store })
+    await new Promise(resolve => setImmediate(resolve))
+
+    assert.equal(mutate({ type: 'add-card', columnId: 'todo', card: card('new') }), true)
+    answer()
+    for (let turn = 0; turn < 3; turn++) {
+      await new Promise(resolve => setTimeout(resolve, 5))
+      retry()
+    }
+    await store.writeChain.current
+    assert.ok(drawn.every(cards => cards.includes('new')), `drawn: ${JSON.stringify(drawn)}`)
+    const expected = outcome === 'landed' ? ['a', 'offline', 'new'] : ['a', 'new']
+    assert.deepEqual(Object.keys(saved.cards), expected)
+    assert.deepEqual(drawn.at(-1), expected, 'the board ends up complete')
+  })
+}
+
 test('a board change read before an edit or drag never replaces what is on screen', async () => {
   const source = readSource('ui/sync/useBoardDocument.js')
   const start = source.indexOf('  useEffect(() => {\n    let unsub = null')
