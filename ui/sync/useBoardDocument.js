@@ -64,12 +64,13 @@ export function useBoardDocument({ boardId, share, online, setSyncNote, setMembe
       }
       setQueuedCount(pendingEntries.length)
       unsub = subscribeBoard(boardId, async v => {
-        if (!v) return
-        if (!cacheSubscriptionIsAuthoritative(shareRef.current)) return
-        if (pendingRef.current > 0) return
-        if (dragRef.current) return
+        const held = () => !cacheSubscriptionIsAuthoritative(shareRef.current) || pendingRef.current > 0 || dragRef.current
+        if (!v || held()) return
+        const writes = writeChain.current
         const queued = await readPendingBoardOps(boardId)
-        if (!alive) return
+        // `v` lacks an edit made during that read, even one already saved, and
+        // would undo it on screen. Saving an edit refreshes the board anyway.
+        if (!alive || held() || writeChain.current !== writes) return
         pendingEntriesRef.current = queued
         setQueuedCount(queued.length)
         const next = applyPendingBoardOps(v, queued)

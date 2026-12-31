@@ -99,6 +99,45 @@ test('a shared snapshot received during a canceled drag renders after the next v
   cleanup?.()
 })
 
+test('a board change read before an edit or drag never replaces what is on screen', async () => {
+  const source = readSource('ui/sync/useBoardDocument.js')
+  const start = source.indexOf('  useEffect(() => {\n    let unsub = null')
+  const end = '}, [boardId, loadAttempt, publishAvailability])'
+  const effect = source.slice(start, source.indexOf(end, start) + end.length)
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+
+  // Delivers a change from elsewhere, runs `during` while its queue is being
+  // read, and returns the title left on screen.
+  const deliver = async during => {
+    const values = {
+      useEffect: callback => { callback() }, boardId: 'board', loadAttempt: 0, publishAvailability() {},
+      shareRef: { current: null }, pendingRef: { current: 0 }, dragRef: { current: null },
+      writeChain: { current: Promise.resolve() }, pendingEntriesRef: { current: [] },
+      boardRef: { current: null }, availabilityRef: { current: { kind: 'loading' } },
+      setBoard() {}, setQueuedCount() {}, window: {},
+      getBoard: async () => ({ ...boardDoc(), title: 'Loaded' }), readPendingBoardOps: async () => [],
+      applyPendingBoardOps, cacheSubscriptionIsAuthoritative,
+      subscribeBoard: (id, callback) => { values.receive = callback },
+    }
+    Function(...Object.keys(values), effect)(...Object.values(values))
+    await settle()
+    const received = values.receive({ ...boardDoc(), title: 'Change from elsewhere' })
+    during?.(values)
+    await received
+    return values.boardRef.current.title
+  }
+  const edit = values => {
+    values.boardRef.current = { ...values.boardRef.current, title: 'My edit' }
+    values.pendingRef.current += 1
+    values.writeChain.current = Promise.resolve()
+  }
+
+  assert.equal(await deliver(), 'Change from elsewhere')
+  assert.equal(await deliver(edit), 'My edit')
+  assert.equal(await deliver(values => { edit(values); values.pendingRef.current -= 1 }), 'My edit', 'even if the edit is already saved')
+  assert.equal(await deliver(values => { values.dragRef.current = {} }), 'Loaded')
+})
+
 test.afterEach(() => { delete globalThis.window })
 
 test('the former browser queue migrates into per-operation app storage without losing intent', async () => {
