@@ -7,22 +7,30 @@ rules stay in JavaScript, shared with the screen and the agent helper:
 scripts/agentTools.mjs runs with this service's own app token.
 """
 import asyncio
+import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import time
 import uuid
 
 SCRIPT = Path(__file__).resolve().parent / 'scripts' / 'agentTools.mjs'
 TOOLS = {'/tools/list_boards': 'list_boards', '/tools/add_card': 'add_card'}
 MAX_FILES = 8  # Keep in step with MAX_CARD_ATTACHMENTS in domain.js.
+MAX_FILE_BYTES = 5 * 1024 * 1024  # As MAX_ATTACHMENT_BYTES there: a larger file is not attached.
 CHAT_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 REQUEST_ID = re.compile(r'[A-Za-z0-9._:-]{1,100}')
 # Below Möbius's own limit for a tool call (600 s). Listing asks the host of
 # every shared board, and each request can take 20 s.
 TIMEOUT_S = 300
+# What one chat can add in an hour. A chat with only these tools may be reading
+# strangers' words, which must not fill the owner's boards or disk.
+HOUR_S = 3600
+MAX_CHAT_CARDS = 30
+MAX_CHAT_FILE_BYTES = 100 * 1024 * 1024
 
 
 class Refused(Exception):
@@ -138,6 +146,38 @@ def open_files(names, chat_id, card):
     return files
 
 
+def count_card(chat_id, card, size):
+    """Count a card towards its chat's limit for the hour, or refuse it. The same
+    card again is a retry: it counts once, with the larger of its files. Kept in
+    a file because every call runs in a process of its own."""
+    path = Path(os.environ['APP_STORAGE_DIR']) / 'server' / 'agent-cards.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    with open(path, 'a+', encoding='utf-8') as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        file.seek(0)
+        try:
+            rows = [row for row in json.load(file) if 0 <= now - row['at'] < HOUR_S]
+        except (ValueError, TypeError, KeyError):
+            rows = []  # new, or cut short by a crash
+        mine = [row for row in rows if row['chat'] == chat_id]
+        row = next((row for row in mine if row['card'] == card), None)
+        if row is None:
+            row = {'chat': chat_id, 'card': card, 'at': now, 'bytes': 0}
+            rows.append(row)
+            mine.append(row)
+        row['bytes'] = max(row['bytes'], size)
+        if len(mine) > MAX_CHAT_CARDS:
+            raise Refused(429, f'One chat can add {MAX_CHAT_CARDS} cards an hour, and this one has asked for that many. '
+                               'No card was added. Try again later.')
+        if sum(row['bytes'] for row in mine) > MAX_CHAT_FILE_BYTES:
+            raise Refused(429, 'One chat can attach 100 MB of files an hour, and these would go over it. '
+                               'No card was added. Add it without files, or try again later.')
+        file.seek(0)
+        file.truncate()
+        json.dump(rows, file)
+
+
 async def run_script(call, descriptors):
     """The script's ``{status, body}``, or None when it did not answer."""
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'API_BASE_URL', 'APP_ID', 'APP_TOKEN')
@@ -175,6 +215,8 @@ async def run_tool(request):
     files = open_files(names, call['chat_id'], card)
     descriptors = [file['fd'] for file in files if 'fd' in file]
     try:
+        sizes = [os.fstat(descriptor).st_size for descriptor in descriptors]
+        count_card(call['chat_id'], card, sum(size for size in sizes if size <= MAX_FILE_BYTES))
         result = await run_script({'tool': tool, 'arguments': arguments, 'cardId': card, 'files': files}, descriptors)
     finally:
         for descriptor in descriptors:

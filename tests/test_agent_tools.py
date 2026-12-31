@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -299,6 +300,33 @@ class AgentToolTests(unittest.TestCase):
     # The same requestId in another chat is another card.
     self.add(requestId='ticket-1', chat='chat-two')
     self.assertEqual(len(self.cards()), 3)
+
+  def test_one_chat_adds_only_so_much_in_an_hour(self):
+    log = self.data / 'apps' / str(APP_ID) / 'server' / 'agent-cards.json'
+
+    def seed(rows):
+      log.write_text(json.dumps([{'chat': CHAT, 'card': f'c{n}', 'at': time.time() - age, 'bytes': size}
+                                 for n, (age, size) in enumerate(rows)]))
+
+    first = self.add(requestId='first')
+    [counted] = json.loads(log.read_text())
+    self.assertEqual((counted['chat'], counted['card'], counted['bytes']), (CHAT, first['card']['id'], 0))
+    seed([(60, 0)] * 29)
+    self.add(requestId='last')
+    self.assertIn('30 cards an hour', self.add(requestId='more', status=429)['detail'])
+    self.assertEqual(self.add(requestId='last')['status'], 'already-saved')
+    self.add(requestId='more', chat='chat-two')
+    self.assertEqual(len(self.cards()), 3)
+    seed([(3601, 0)] * 30)
+    self.add(requestId='an-hour-later')
+
+    (self.uploads / 'a.txt').write_text('A')
+    seed([(60, 100 * 1024 * 1024)])
+    self.assertIn('100 MB', self.add(requestId='files', files=['a.txt'], status=429)['detail'])
+    self.add(requestId='files')
+    log.write_text('[{"chat"')  # cut short
+    self.add(requestId='after')
+    self.assertEqual(len(self.cards()), 6)
 
   def test_calls_at_the_same_moment_keep_every_card_and_repeat_none(self):
     with ThreadPoolExecutor(6) as pool:

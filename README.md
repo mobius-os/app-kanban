@@ -108,7 +108,8 @@ never from the input. Links, hidden files, folders and paths are not attached,
 and a file that cannot be attached never costs the card. The card's id is
 derived from the chat and `requestId`, so a retry answers `already-saved`;
 without a `requestId`, it is derived from the provider's id for that one tool
-call, which only covers the same call arriving twice.
+call, which only covers the same call arriving twice. One chat can ask for 30
+cards and attach 100 MB of files an hour; a retry of the same card counts once.
 
 Kanban's service is public because other people's Kanban calls it, but only
 Möbius itself can reach the tools: it refuses HTTP requests for `tools/`, and
