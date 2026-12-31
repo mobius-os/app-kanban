@@ -33,7 +33,7 @@ test('every module the app imports is listed in the manifest', () => {
   const manifest = JSON.parse(readFileSync(new URL('../mobius.json', import.meta.url)))
   const listed = new Set(manifest.source_files)
   const seen = new Set()
-  const queue = [manifest.entry, 'scripts/kanban.mjs']
+  const queue = [manifest.entry, 'scripts/kanban.mjs', 'scripts/agentTools.mjs']
   while (queue.length) {
     const path = queue.shift()
     if (seen.has(path)) continue

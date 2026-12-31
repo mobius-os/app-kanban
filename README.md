@@ -88,6 +88,34 @@ Run `node scripts/kanban.mjs list` inside a Möbius agent turn. The helper and U
 share board routing and mutation logic; agents do not need to distinguish
 private storage from shared-object storage themselves.
 
+### Agent tools
+
+The owner's agents, and the confined agents of other apps that the owner allowed
+to use them (`"allow_tools": ["kanban.list_boards", "kanban.add_card"]`), have
+two tools. There is no tool that reads, edits, moves or deletes cards or creates
+boards.
+
+- `list_boards` takes no input and returns
+  `{boards: [{id, title, status: "ok", shared, canAddCards, columns: [{id, name}]}]}`.
+  A board that cannot be read right now is `{id, status: "unavailable"}`.
+- `add_card` takes `{boardId, columnId, title, notes?, files?, requestId?}` and
+  returns `{status, card: {id, title}, board: {id, title, shared}, column: {id, name},
+  path, attachedFiles, failedFiles: [{name, reason}]}`. `path` opens the card in
+  Möbius. A board shared with this Möbius for viewing only is refused.
+
+`files` names files uploaded to the calling chat, whose id comes from Möbius and
+never from the input. Links, hidden files, folders and paths are not attached,
+and a file that cannot be attached never costs the card. The card's id is
+derived from the chat and `requestId`, so a retry answers `already-saved`;
+without a `requestId`, it is derived from the provider's id for that one tool
+call, which only covers the same call arriving twice.
+
+Kanban's service is public because other people's Kanban calls it, but only
+Möbius itself can reach the tools: it refuses HTTP requests for `tools/`, and
+`agent_tools.py` checks the request again. That module opens the files and runs
+`scripts/agentTools.mjs`, which adds the card through `boardRepository.js` with
+the app's own token.
+
 ## Development
 
 Run `npm test` and `python3 -m unittest discover -s tests -p 'test_*.py' -q`.

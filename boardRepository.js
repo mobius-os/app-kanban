@@ -218,7 +218,11 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     const apply = doc => {
       if (!entry && doc[PUBLICATION]) throw publicationPending()
       refuseInvalidOperation(doc, boardOp)
-      if (boardOp.type === 'add-card' && Object.hasOwn(doc.cards, boardOp.card.id)) return doc
+      if (boardOp.type === 'add-card' && Object.hasOwn(doc.cards, boardOp.card.id)) {
+        // A concurrent retry added it after this call's first attempt; it records its history.
+        change = null
+        return doc
+      }
       const before = cardSnapshot(doc, cardId)
       const cardIds = Object.keys(doc.cards)
       const filesBefore = boardFiles(doc)

@@ -228,3 +228,21 @@ test('discovery starts the next board as soon as any slot frees, while other rea
   for (const id of ids.toReversed()) finish[id]()
   assert.deepEqual((await listing).map(row => row.id), ids)
 })
+
+test('an add that a concurrent retry already landed records no second history entry', async () => {
+  const f = fixture()
+  const { getWithVersion, durableWrite } = f.storage
+  let raced = false
+  const storage = { ...f.storage, async durableWrite(path, doc) {
+    if (path === 'boards/b.json' && !raced) {
+      raced = true
+      await durableWrite(path, doc)
+      throw Object.assign(new Error('Changed.'), { code: 'conflict' })
+    }
+    return durableWrite(path, doc)
+  } }
+  const saved = await createBoardRepository({ storage, request: f.request }).mutate('b', op)
+  assert.equal(saved.doc.cards.new.title, 'New')
+  assert.equal(saved.activity.status, 'none')
+  assert.equal((await getWithVersion('activity/b/new.json')).value, null)
+})
