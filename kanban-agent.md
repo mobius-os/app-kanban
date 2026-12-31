@@ -52,6 +52,10 @@ Commands and stdin shapes:
   `labelNames` (shown by `read`) says what each colour means there, such as
   red = Urgent; choose the colour by that meaning.
 - `move-card BOARD_ID`: `{"cardId":"...","toColumnId":"...","beforeCardId":null}`
+- `attach-file BOARD_ID`: `{"cardId":"...","path":"/local/file.png","name":"optional shown name","id":"optional-stable-id"}`
+  attaches a local file (an image, PDF, document; at most 5 MB, 8 files a
+  card) the same way the board screen does, so an image previews on the card.
+  Retrying with the same `id` answers `already-saved` instead of a duplicate.
 - `set-checklist-item BOARD_ID`: `{"cardId":"...","itemId":"...","done":true}`
 - `add-checklist-item BOARD_ID`: `{"cardId":"...","text":"...","itemId":"optional-stable-id","done":false}`
 - `rename-checklist-item BOARD_ID`: `{"cardId":"...","itemId":"...","text":"..."}`

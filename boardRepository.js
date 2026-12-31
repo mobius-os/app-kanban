@@ -515,5 +515,5 @@ export function createBoardRepository({ storage, request = globalThis.fetch, via
     throw boardError('Could not save the comment after repeated conflicts.', 'comment-conflict')
   }
 
-  return { list, read, mutate, readCard, saveNotes, addComment }
+  return { list, read, mutate, readCard, saveNotes, addComment, authority }
 }

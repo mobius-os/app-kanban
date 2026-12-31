@@ -368,3 +368,67 @@ test('CLI create-board makes a private board through a create-only write and ret
     server.close()
   }
 })
+
+test('CLI attach-file stores a local file where the board keeps attachments and joins it to the card once', async () => {
+  const { mkdtemp, writeFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  let board = { v: 1, title: 'Fixture', columns: [{ id: 'todo', name: 'To do', cardIds: ['c1', 'full'] }], cards: {
+    c1: { id: 'c1', title: 'Blur bug', notes: '', attachments: [] },
+    full: { id: 'full', title: 'Full', notes: '', attachments: Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, name: `f${i}.txt`, mime: 'text/plain', size: 1 })) },
+  } }
+  const blobs = {}
+  const server = createServer(async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const body = Buffer.concat(chunks)
+    const send = value => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(value)) }
+    if (req.url === '/api/apps/') return send([{ id: 1, slug: 'kanban' }])
+    if (req.url === '/api/apps/1/service/boards') return send({ hosted: [], joined: [] })
+    if (req.url === '/api/apps/1/service/boards/resume-joins') return send({ results: [] })
+    if (req.url === '/api/storage/apps/1/boards/b.json') {
+      if (req.method === 'PUT') { board = JSON.parse(body); res.writeHead(204); return res.end() }
+      res.setHeader('ETag', '"v"'); return send(board)
+    }
+    const blob = req.url.match(/^\/api\/storage\/apps\/1\/(attachments\/b\/.+)$/)
+    if (blob && req.method === 'PUT') { blobs[blob[1]] = { type: req.headers['content-type'], bytes: body }; res.writeHead(204); return res.end() }
+    if (blob && req.method === 'DELETE') { delete blobs[blob[1]]; res.writeHead(204); return res.end() }
+    res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{}')
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const dir = await mkdtemp(join(tmpdir(), 'kanban-attach-'))
+  // A 3×2 PNG header is enough for type and size detection.
+  const png = Buffer.alloc(33)
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png)
+  png.write('IHDR', 12, 'latin1'); png.writeUInt32BE(3, 16); png.writeUInt32BE(2, 20)
+  const file = join(dir, 'screenshot.png')
+  await writeFile(file, png)
+  const run = data => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['scripts/kanban.mjs', 'attach-file', 'b'], {
+      cwd: new URL('../', import.meta.url),
+      env: { PATH: process.env.PATH, API_BASE_URL: `http://127.0.0.1:${server.address().port}`, AGENT_TOKEN: 'fixture' },
+    })
+    let out = '', err = ''
+    child.stdout.on('data', chunk => { out += chunk })
+    child.stderr.on('data', chunk => { err += chunk })
+    child.on('close', code => code === 0 ? resolve(JSON.parse(out)) : reject(new Error(err)))
+    child.stdin.end(JSON.stringify(data))
+  })
+  try {
+    const saved = await run({ cardId: 'c1', path: file, id: 'slack-img-1' })
+    assert.equal(saved.status, 'saved')
+    assert.deepEqual(board.cards.c1.attachments, [{ id: 'slack-img-1', name: 'screenshot.png', mime: 'image/png',
+      size: 33, width: 3, height: 2, path: 'attachments/b/slack-img-1.png' }])
+    assert.equal(blobs['attachments/b/slack-img-1.png'].type, 'image/png')
+    assert.ok(blobs['attachments/b/slack-img-1.png'].bytes.equals(png))
+
+    const again = await run({ cardId: 'c1', path: file, id: 'slack-img-1' })
+    assert.equal(again.status, 'already-saved')
+    assert.equal(board.cards.c1.attachments.length, 1)
+
+    await assert.rejects(run({ cardId: 'full', path: file }), /up to 8 attachments/)
+    assert.deepEqual(Object.keys(blobs), ['attachments/b/slack-img-1.png'])
+  } finally {
+    server.close()
+  }
+})
